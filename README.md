@@ -64,7 +64,7 @@ geode sdk install-binaries
 ```bash
 geode build
 ```
-
+geometry-dash-ai-android64-2.2081.zip
 ### Windows
 
 The socket and OpenGL libraries are different for Mac vs. Windows, and we've only got it to work for Mac. Some progress is made in the `windows` branch, here are some clues.
