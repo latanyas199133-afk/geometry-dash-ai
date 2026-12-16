@@ -104,6 +104,27 @@ int main() {
     assert(verticalHazardAgent.decide(o).button == Button::Jump);
 
 
+    // A platform jump must not launch early when a lethal hazard lies
+    // between the player and that landing. Wait until hazard timing says jump.
+    assert(lethalHazardBeforePlatformLanding(Hazard::Spike, 40.f, 100.f, 48.f));
+    assert(!lethalHazardBeforePlatformLanding(Hazard::Spike, 160.f, 100.f, 48.f));
+    assert(!lethalHazardBeforePlatformLanding(Hazard::None, 40.f, 100.f, 48.f));
+    assert(!lethalHazardBeforePlatformLanding(Hazard::Spike, -5.f, 100.f, 48.f));
+    Agent hazardPriorityAgent;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 100.f;
+    o.platformWidth = 48.f;
+    o.platformHeightDelta = 24.f;
+    o.horizontalSpeed = 300.f;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 80.f;
+    assert(hazardPriorityAgent.decide(o).button == Button::None);
+    o.hazardDistance = 40.f;
+    assert(hazardPriorityAgent.decide(o).button == Button::Jump);
+
     // Platforming: jump toward a higher block when it enters the takeoff window.
     Agent platformAgent;
     o = {};
