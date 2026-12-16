@@ -1,36 +1,46 @@
 # AI Level Completer
 
-Offline Geode mod prototype targeting Geometry Dash Android 2.2081.
+An offline Geometry Dash Geode mod that autonomously controls the player. The current target is **Geometry Dash Android 2.2081**, **Geode SDK 5.11.2**, Android 64-bit.
 
-## Current implementation
+## Current live implementation
 
-- Hooks the live `PlayLayer` update and death callbacks.
-- Reads the actual level object collection through Geode's `CCArray` binding.
-- Detects standard spike objects (object ID 8).
-- Feeds live player position, horizontal speed, vertical velocity, grounded state, and mode into the engine-independent decision core.
-- Uses the core's cube/robot policy to issue real `PlayerObject` jump-button input.
-- Releases the jump input on the following update.
-- Persists death count and a bounded, heuristic spike-timing correction through Geode saved values.
-- Runs locally; no API key, network connection, external AI service, or paid inference is used.
+- Hooks the live `PlayLayer` update and player-death callbacks.
+- Reads level objects from the live `cocos2d::CCArray` collection.
+- Runs an engine-independent, deterministic decision core locally. No API key, network service, paid inference, or external AI is required.
+- Live autonomous input is currently enabled for **Cube and Robot only**.
+- Cube/Robot sensing includes an explicit allowlist of known spike, saw, and animated-hazard object IDs, hazardous slopes, and invisible blocks. Unknown object IDs are not guessed to be lethal.
+- Scans ordinary solid blocks to identify higher platforms and same-height/lower platforms across a real gap.
+- Estimates platform landing windows using horizontal speed, learned Cube airtime, and learned Cube jump apex. This is a heuristic envelope, not exact Geometry Dash physics simulation.
+- Avoids repeating the same jump for one hazard/platform target, re-arms for distinct nearby targets, and resets transient control state after death/retry.
+- Supports rapid Cube hazard chaining and a variable-duration Robot jump hold.
+- Learns Cube jump airtime and apex from filtered, ordinary near-level landings and persists those estimates locally.
+- Persists death count and bounded heuristic timing feedback through Geode saved values.
 
-## Deliberate limitations
+## Important limitations
 
-Only cube and robot are enabled in the live adapter, and only standard spikes are sensed. Ship, UFO, ball, wave, spider, swing, platformer controls, portals, pads, orbs, slopes, blocks, moving hazards, dual mode, and complex sequences are not yet enabled. The decision core contains preliminary policies for some additional modes, but they are not connected to validated live sensors and controls.
+The live adapter deliberately enables only Cube and Robot. Although the decision core contains preliminary logic for Ball, UFO, Ship, Wave, and Spider, those policies are **not yet connected to validated live sensors and input behavior**. Swing is not implemented in the decision core. Do not assume support for all modes.
 
-The death-based timing adjustment is an early heuristic. It uses the reported collision object and player position as a coarse early/late signal; it is not yet trajectory-based learning or a trained neural network. The mod is not an all-level solver.
+Object sensing is incomplete: custom hazards, trigger-driven hazards, many moving hazards, pads, orbs, portals, dual-mode interactions, and complex sequences are not comprehensively modeled. Platform detection currently relies on standard solid block object ID 1. Landing estimates are approximations and need controlled in-game validation.
 
-## Build
+Death-based timing feedback is a coarse heuristic, not a trained neural network or robust trajectory-based learning. This prototype is not yet an all-level solver. Android CI success proves that the configured target compiles and packages; it does **not** prove the mod plays correctly in Geometry Dash.
 
-Requires Geode SDK 4.4.0 and a compatible Android NDK/toolchain for the target Geometry Dash Android 2.2081 installation.
+## Build and verification
+
+The GitHub Actions workflow `.github/workflows/android64.yml` runs the offline decision-core C++ tests and builds an Android64 Geode package with SDK 5.11.2. A successful run uploads an artifact ZIP containing the installable `.geode` file.
+
+For local builds, install a compatible Geode CLI/SDK and Android toolchain, then run:
 
 ```sh
 cd ai-level-completer
 geode build
 ```
 
-The current source has not been compiled against the Android Geode SDK or tested inside Geometry Dash. No installable `.geode` package has been produced yet. Do not treat this prototype as a release until that build and in-game verification are complete.
+The latest recorded successful Android64 build is **Build #109**, commit `3dba2539368ad096a3117e5f26b6fd9263b78820`. Its offline decision-core tests, Android64 build, and package upload all passed. Actual in-game/device behavior has not yet been verified.
 
+## Development priorities
 
-## Automated Android build
-
-The repository includes a GitHub Actions workflow at `.github/workflows/android64.yml`. Pushes affecting this project trigger an Android 64-bit Geode build. When the build succeeds, GitHub Actions publishes an `AI-Level-Completer-Android64` artifact ZIP containing the installable `.geode` package. A source ZIP is not an installable mod.
+1. Validate Cube and Robot movement in controlled Geometry Dash test levels, especially rapid jumps, jump holds/releases, and jumps to lower platforms.
+2. Improve hazard/object classification and collision-aware route selection.
+3. Connect and validate additional game modes one at a time, starting with reliable live sensors and correct input semantics.
+4. Add visible status/progress, retry/replay controls, and attempt analytics.
+5. Expand regression coverage, then verify CPU use, persistence, and Android runtime stability.
