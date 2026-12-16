@@ -9,6 +9,13 @@ int main() {
     assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
     assert(leadingEdgeDistance(100.f, 80.f, 20.f) == 0.f);
 
+    // The adapter's verified object-family mapping stays conservative.
+    assert(classifyGroundHazard(true, false, false) == Hazard::Spike);
+    assert(classifyGroundHazard(false, true, false) == Hazard::Slope);
+    assert(classifyGroundHazard(false, false, true) == Hazard::Block);
+    assert(classifyGroundHazard(false, false, false) == Hazard::None);
+    assert(classifyGroundHazard(true, true, true) == Hazard::Spike);
+
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     Observation o;
@@ -18,11 +25,14 @@ int main() {
     o.hazardDistance = 40.f;
     assert(cube.decide(o).button == Button::Jump);
 
-    // Hazardous slopes use the same conservative ground-jump response.
+    // Hazardous slopes and verified invisible blocks use the ground-jump policy.
     Agent slopeAgent;
     o.hazard = Hazard::Slope;
     o.hazardDistance = 40.f;
     assert(slopeAgent.decide(o).button == Button::Jump);
+    Agent invisibleBlockAgent;
+    o.hazard = classifyGroundHazard(false, false, true);
+    assert(invisibleBlockAgent.decide(o).button == Button::Jump);
     o.hazard = Hazard::Spike;
 
     Agent safeCube;
