@@ -111,6 +111,40 @@ int main() {
     }
     assert(sawRobotHoldRelease);
 
+    // Cube jump chains hold across a close follow-up obstacle, then release.
+    Agent chainedCube;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.nextHazardDistance = 110.f; // 70 units after the first obstacle
+    auto chainTakeoff = chainedCube.decide(o);
+    assert(chainTakeoff.button == Button::Jump);
+    assert(chainTakeoff.hold);
+    o.grounded = false;
+    o.hazardDistance = 10.f;
+    o.nextHazardDistance = 65.f;
+    auto chainContinue = chainedCube.decide(o);
+    assert(chainContinue.button == Button::Jump);
+    assert(chainContinue.hold);
+    o.nextHazardDistance = -15.f; // follow-up obstacle cleared
+    auto chainRelease = chainedCube.decide(o);
+    assert(chainRelease.button == Button::None);
+    assert(!chainRelease.hold);
+
+    // A widely spaced follow-up must not turn an ordinary tap into a hold.
+    Agent isolatedCube;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.nextHazardDistance = 180.f;
+    auto isolatedTap = isolatedCube.decide(o);
+    assert(isolatedTap.button == Button::Jump);
+    assert(!isolatedTap.hold);
+
     // Cube jumps remain one-frame taps rather than inheriting Robot holds.
     Agent cubeTapAgent;
     o = {};
