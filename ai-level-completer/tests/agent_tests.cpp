@@ -149,6 +149,7 @@ int main() {
     o.hazard = Hazard::Spike;
     o.hazardDistance = 40.f;
     o.nextHazardDistance = 110.f; // 70 units after the first obstacle
+    o.hazardGeometryValid = true;
     auto chainTakeoff = chainedCube.decide(o);
     assert(chainTakeoff.button == Button::Jump);
     assert(chainTakeoff.hold);
@@ -162,6 +163,10 @@ int main() {
     auto chainRelease = chainedCube.decide(o);
     assert(chainRelease.button == Button::None);
     assert(!chainRelease.hold);
+    // The live adapter reports no valid hazard once the chain is fully cleared.
+    o.hazardGeometryValid = false;
+    o.hazardDistance = 10000.f;
+    assert(chainedCube.decide(o).button == Button::None);
 
     // A widely spaced follow-up must not turn an ordinary tap into a hold.
     Agent isolatedCube;
