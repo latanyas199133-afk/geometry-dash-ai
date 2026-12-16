@@ -274,7 +274,8 @@ private:
         // within a conservative landing window.
         const bool lowerGapJump = o.platformHeightDelta < -8.f &&
             o.platformHeightDelta >= -80.f && o.platformDistance > 24.f;
-        const float jumpRange = estimatedJumpRange(o.horizontalSpeed, o.jumpFlightTime);
+        const float jumpRange = estimatedLandingRange(o.horizontalSpeed,
+            o.platformHeightDelta, o.jumpFlightTime, o.jumpApex);
         const float platformTakeoffWindow = std::max(
             m_timing.leadForSpeed(o.horizontalSpeed), jumpRange);
         const bool platformJump = o.platformValid &&
