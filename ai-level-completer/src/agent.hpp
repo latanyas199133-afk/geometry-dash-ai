@@ -23,6 +23,11 @@ struct Observation {
     float horizontalSpeed = 0.f;
     bool grounded = false;
     bool alive = true;
+    // Optional next-platform geometry supplied by the live game adapter.
+    bool platformValid = false;
+    float platformDistance = 10000.f;
+    float platformHeightDelta = 0.f;
+    float platformWidth = 0.f;
 };
 
 struct Action {
@@ -108,6 +113,17 @@ private:
     bool m_jumpLatched = false;
 
     Action groundJump(Observation const& o) {
+        // Platforming is planned separately from hazard avoidance. A higher
+        // block is a landing target: jump toward its top, rather than treating
+        // every ordinary block as a wall to hop over.
+        const bool stepUp = o.platformValid && o.platformHeightDelta > 8.f &&
+            o.platformDistance >= 0.f &&
+            o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
+        if (stepUp && o.grounded && !m_jumpLatched) {
+            m_jumpLatched = true;
+            return {Button::Jump, false};
+        }
+
         const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block ||
             o.hazard == Hazard::Slope;
         const bool approaching = relevant && o.hazardDistance >= 0.f &&
