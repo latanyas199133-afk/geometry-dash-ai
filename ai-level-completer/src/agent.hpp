@@ -46,6 +46,13 @@ inline float leadingEdgeDistance(float playerX, float rectLeft, float rectWidth)
     return rectLeft + std::max(0.f, rectWidth) - playerX;
 }
 
+// Deterministic route heuristic: favor nearer, broader landing surfaces and
+// avoid large vertical changes. It ranks candidates; it does not simulate arcs.
+inline float platformRouteScore(float distance, float heightDelta, float width) {
+    const float widthBonus = std::min(80.f, std::max(0.f, width)) * 0.15f;
+    return distance + std::abs(heightDelta) * 0.5f - widthBonus;
+}
+
 // Standard block object ID 1 is the ordinary cube block used as a physical
 // obstacle in early official levels. Invisible blocks are separately flagged
 // by the 2.2081 GameObject binding.
