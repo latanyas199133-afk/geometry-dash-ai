@@ -62,6 +62,14 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
 // Standard block object ID 1 is the ordinary cube block used as a physical
 // obstacle in early official levels. Invisible blocks are separately flagged
 // by the 2.2081 GameObject binding.
+// A platform route is useful only when it is a higher landing or a
+// same/lower landing across a real gap from the current support block.
+inline bool isPlatformJumpTarget(float heightDelta, bool hasSupport, float gapAfterSupport) {
+    if (heightDelta > 8.f && heightDelta <= 64.f) return true;
+    return hasSupport && gapAfterSupport > 24.f &&
+        heightDelta >= -80.f && heightDelta <= 8.f;
+}
+
 // Known lethal object IDs from Geometry Dash's object catalogue. This is an
 // explicit allowlist: unknown IDs are deliberately not guessed to be deadly.
 inline Hazard classifyHazardObjectId(int id) {
