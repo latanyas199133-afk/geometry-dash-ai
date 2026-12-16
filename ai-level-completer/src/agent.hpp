@@ -220,19 +220,15 @@ inline constexpr Hazard classifyHazardObjectId(int id) {
     }
 }
 
-// Objects that can constrain a flying player's safe vertical lane. Unknown
-// IDs remain excluded; only ordinary solid blocks and recognized lethal
-// geometry participate in corridor bounds.
-inline constexpr bool isVerticalCorridorObstacle(
-        int objectId, bool slopeHazard, bool invisibleBlock) {
-    return objectId == 1 || classifyHazardObjectId(objectId) != Hazard::None ||
-        slopeHazard || invisibleBlock;
+// Only ordinary solid blocks define the floor and ceiling of a flying
+// corridor. Lethal objects must never be mistaken for safe surfaces.
+inline constexpr bool isVerticalCorridorBoundary(int objectId) {
+    return objectId == 1;
 }
-static_assert(isVerticalCorridorObstacle(1, false, false));
-static_assert(isVerticalCorridorObstacle(8, false, false));
-static_assert(isVerticalCorridorObstacle(363, false, false));
-static_assert(isVerticalCorridorObstacle(999999, true, false));
-static_assert(!isVerticalCorridorObstacle(999999, false, false));
+static_assert(isVerticalCorridorBoundary(1));
+static_assert(!isVerticalCorridorBoundary(8));
+static_assert(!isVerticalCorridorBoundary(88));
+static_assert(!isVerticalCorridorBoundary(363));
 
 inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock, bool standardBlock) {
     if (spike) return Hazard::Spike;
