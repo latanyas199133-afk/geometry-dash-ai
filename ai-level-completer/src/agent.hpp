@@ -151,6 +151,41 @@ inline float estimatedLandingRange(float horizontalSpeed, float heightDelta,
     return std::clamp(std::max(0.f, horizontalSpeed) * time, 48.f, 320.f);
 }
 
+// Conservative sampled sweep of the player's rectangle along an estimated
+// parabolic jump. Distances are relative to the player's front edge and
+// vertical bounds are relative to the takeoff floor. This is a route filter,
+// not a replacement for the game's exact collision physics.
+inline bool jumpArcClearsHazard(float hazardDistance, float hazardWidth,
+        float hazardBottomDelta, float hazardHeight, float playerWidth,
+        float playerHeight, float horizontalSpeed, float flightTime,
+        float jumpApex, float landingHeightDelta) {
+    if (hazardWidth <= 0.f || hazardHeight <= 0.f) return true;
+    const float baseDuration = std::clamp(flightTime, 0.20f, 0.80f);
+    const float apex = std::clamp(jumpApex, 12.f, 160.f);
+    if (landingHeightDelta >= apex) return false;
+    const float landingTime = estimatedLandingTime(landingHeightDelta, baseDuration, apex);
+    if (landingTime <= 0.f) return false;
+    constexpr int samples = 32;
+    const float safePlayerWidth = std::max(0.f, playerWidth);
+    const float safePlayerHeight = std::max(0.f, playerHeight);
+    const float hazardRight = hazardDistance + hazardWidth;
+    const float hazardTop = hazardBottomDelta + hazardHeight;
+    for (int i = 0; i <= samples; ++i) {
+        const float t = landingTime * (static_cast<float>(i) / samples);
+        const float progress = std::max(0.f, horizontalSpeed) * t;
+        const float normalizedTime = std::clamp(t / baseDuration, 0.f, 1.f);
+        const float verticalOffset = 4.f * apex * normalizedTime * (1.f - normalizedTime);
+        const float playerLeft = progress - safePlayerWidth;
+        const float playerRight = progress;
+        const float playerBottom = verticalOffset;
+        const float playerTop = playerBottom + safePlayerHeight;
+        const bool horizontalOverlap = playerRight > hazardDistance && playerLeft < hazardRight;
+        const bool verticalOverlap = playerTop > hazardBottomDelta && playerBottom < hazardTop;
+        if (horizontalOverlap && verticalOverlap) return false;
+    }
+    return true;
+}
+
 inline bool isPlatformLandingReachable(float distance, float heightDelta,
         float width, float horizontalSpeed, float flightTime = 0.42f,
         float jumpApex = 48.f) {
