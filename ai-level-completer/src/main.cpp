@@ -66,6 +66,7 @@ namespace ai_level_completer {
         float distance = 100000.f;
         float topY = 0.f;
         float width = 0.f;
+        float worldX = 0.f;
         bool valid = false;
     };
 
@@ -119,6 +120,7 @@ namespace ai_level_completer {
                 best.distance = dx;
                 best.topY = top;
                 best.width = rect.size.width;
+                best.worldX = rect.origin.x;
                 best.valid = true;
             }
         }
@@ -235,6 +237,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformDistance = platform.distance;
         observation.platformHeightDelta = platform.topY - playerBottomY;
         observation.platformWidth = platform.width;
+        observation.platformWorldX = platform.worldX;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
