@@ -26,6 +26,28 @@ int main() {
     assert(reactionTiming.leadForSpeed(400.f) == 80.f);
     assert(reactionTiming.leadForSpeed(1000.f) == 120.f);
 
+    // Platforming: jump toward a higher block when it enters the takeoff window.
+    Agent platformAgent;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 45.f;
+    o.platformHeightDelta = 24.f;
+    o.horizontalSpeed = 300.f;
+    assert(platformAgent.decide(o).button == Button::Jump);
+
+    // Do not jump merely because a same-height block is ahead.
+    Agent levelPlatformAgent;
+    o.platformHeightDelta = 0.f;
+    assert(levelPlatformAgent.decide(o).button == Button::None);
+
+    // A higher platform outside the takeoff window is not jumped at yet.
+    Agent distantPlatformAgent;
+    o.platformHeightDelta = 24.f;
+    o.platformDistance = 150.f;
+    assert(distantPlatformAgent.decide(o).button == Button::None);
+
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     Observation o;
