@@ -42,6 +42,8 @@ struct Observation {
     // Optional next-platform geometry supplied by the live game adapter.
     bool platformValid = false;
     float platformDistance = 10000.f;
+    // Distance to the next automatic jump/gravity pad ahead of the player.
+    float jumpPadDistance = 10000.f;
     float platformHeightDelta = 0.f;
     float platformWidth = 0.f;
     float platformWorldX = 0.f;
@@ -59,6 +61,12 @@ struct Action {
 // Never let the autonomous controller interfere with them.
 inline bool shouldRunAgent(bool autoLevel, bool autoPlayEnabled) {
     return autoPlayEnabled && !autoLevel;
+}
+
+// Defer manual takeoff when an automatic pad is encountered before the
+// hazard/platform that would otherwise trigger a jump.
+inline bool shouldDeferJumpForPad(bool padValid, float padDistance, float targetDistance) {
+    return padValid && padDistance >= 0.f && padDistance < targetDistance;
 }
 
 inline float approachDistance(float playerX, float rectLeft) {
@@ -376,7 +384,11 @@ private:
         const bool hazardBeforeLanding = o.platformValid &&
             lethalHazardBeforePlatformLanding(o.hazard, o.hazardDistance,
                 o.platformDistance, o.platformWidth);
-        const bool platformJump = o.platformValid && !hazardBeforeLanding &&
+        const bool deferForPad = shouldDeferJumpForPad(
+            o.jumpPadDistance < 10000.f, o.jumpPadDistance,
+            std::min(o.platformValid ? o.platformDistance : 10000.f,
+                o.hazardGeometryValid ? o.hazardDistance : 10000.f));
+        const bool platformJump = !deferForPad && o.platformValid && !hazardBeforeLanding &&
             (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             (o.platformHeightDelta >= -8.f || lowerGapJump) &&
             o.platformDistance >= 0.f &&
@@ -413,7 +425,9 @@ private:
         const bool approaching = relevant && verticalRoute && o.hazardDistance >= 0.f &&
             o.hazardDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
-        if (approaching && o.grounded && !m_jumpLatched) {
+        if (approaching && !shouldDeferJumpForPad(
+                o.jumpPadDistance < 10000.f, o.jumpPadDistance, o.hazardDistance) &&
+            o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
             m_latchedHazardX = o.hazardWorldX;
             const float obstacleGap = o.nextHazardDistance - o.hazardDistance;
