@@ -113,6 +113,11 @@ int main() {
     o.platformWorldX = 180.f;
     assert(rapidPlatforms.decide(o).button == Button::Jump);
 
+    assert(isNewPlatformTarget(true, 100.f, 20.f, true, 100.f, 48.f));
+    assert(!isNewPlatformTarget(true, 100.f, 20.f, true, 100.f, 20.f));
+    assert(isNewPlatformTarget(true, 100.f, 20.f, true, 180.f, 20.f));
+    assert(isNewPlatformTarget(true, 100.f, 20.f, false, 0.f, 0.f));
+
     // Two vertically stacked landing targets can share the same X.
     // A height change must still re-arm the next platform jump.
     Agent stackedPlatforms;
