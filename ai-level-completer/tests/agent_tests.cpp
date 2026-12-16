@@ -10,6 +10,11 @@ int main() {
     assert(shouldRunAgent(false, true));
     assert(!shouldRunAgent(false, false));
 
+    assert(shouldDeferJumpForPad(true, 20.f, 60.f));
+    assert(!shouldDeferJumpForPad(true, 80.f, 60.f));
+    assert(!shouldDeferJumpForPad(true, 0.f, 0.f));
+    assert(!shouldDeferJumpForPad(false, 20.f, 60.f));
+    assert(!shouldDeferJumpForPad(true, -1.f, 60.f));
     // Approach distance measures to the obstacle's near face.
     assert(leadingEdgeDistance(100.f, 130.f, 24.f) == 54.f);
     assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
