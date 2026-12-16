@@ -35,6 +35,14 @@ int main() {
     assert(classifyGroundHazard(false, false, false, false) == Hazard::None);
     assert(classifyGroundHazard(true, true, true, true) == Hazard::Spike);
 
+    // Faster movement receives a wider reaction window than the base lead.
+    LearnedTiming reactionTiming;
+    assert(reactionTiming.leadForSpeed(0.f) == 60.f);
+    assert(reactionTiming.leadForSpeed(400.f) == 80.f);
+    assert(reactionTiming.leadForSpeed(1000.f) == 120.f);
+
+    Observation o;
+
     // Vertical geometry prevents a distant upper/lower hazard from triggering
     // a ground jump, while hazards intersecting the broad route band remain active.
     Agent verticalHazardAgent;
@@ -54,13 +62,6 @@ int main() {
     o.hazardTopDelta = 24.f;
     assert(verticalHazardAgent.decide(o).button == Button::Jump);
 
-    // Faster movement receives a wider reaction window than the base lead.
-    LearnedTiming reactionTiming;
-    assert(reactionTiming.leadForSpeed(0.f) == 60.f);
-    assert(reactionTiming.leadForSpeed(400.f) == 80.f);
-    assert(reactionTiming.leadForSpeed(1000.f) == 120.f);
-
-    Observation o;
 
     // Platforming: jump toward a higher block when it enters the takeoff window.
     Agent platformAgent;
