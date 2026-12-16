@@ -74,6 +74,13 @@ inline float estimatedJumpRange(float horizontalSpeed, float flightTime = 0.42f)
     return std::clamp(std::max(0.f, horizontalSpeed) * duration, 72.f, 240.f);
 }
 
+inline bool isUsableCubeJumpSample(float duration, float horizontalTravel,
+        float landingHeightDelta, bool held) {
+    return !held && duration >= 0.20f && duration <= 0.80f &&
+        horizontalTravel >= 40.f && horizontalTravel <= 240.f &&
+        std::abs(landingHeightDelta) <= 8.f;
+}
+
 inline bool isPlatformLandingReachable(float distance, float heightDelta,
         float width, float horizontalSpeed, float flightTime = 0.42f) {
     if (distance < 0.f || width < 12.f || heightDelta > 64.f || heightDelta < -80.f)
