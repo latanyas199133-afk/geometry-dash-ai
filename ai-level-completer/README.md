@@ -2,26 +2,30 @@
 
 Offline Geode mod prototype targeting Geometry Dash Android 2.2081.
 
-## Milestone 0.1.0
+## Current implementation
 
-- Hooks the live PlayLayer and controls the real PlayerObject.
-- Reads level objects directly from game memory (no screenshots or cloud service).
-- Detects standard spike objects and decides when to jump based on distance.
-- Releases jump input after a short tap.
-- Saves death count and a bounded timing adjustment locally through Geode saved values.
-- No API key, internet connection, external AI service, or paid inference.
+- Hooks the live `PlayLayer` update and death callbacks.
+- Reads the actual level object collection through Geode's `CCArray` binding.
+- Detects standard spike objects (object ID 8).
+- Feeds live player position, horizontal speed, vertical velocity, grounded state, and mode into the engine-independent decision core.
+- Uses the core's cube/robot policy to issue real `PlayerObject` jump-button input.
+- Releases the jump input on the following update.
+- Persists death count and a bounded, heuristic spike-timing correction through Geode saved values.
+- Runs locally; no API key, network connection, external AI service, or paid inference is used.
 
-## Current limitations
+## Deliberate limitations
 
-This is the first gameplay-agent foundation, not a finished all-level solver. The sensor/controller currently handles standard spikes and ground-based cube/robot jumps only. Ship, UFO, ball, wave, spider, portals, pads, orbs, moving hazards, and complex sequences need separately validated state/action logic. The timing adjustment is a basic online learning signal, not a trained neural network.
+Only cube and robot are enabled in the live adapter, and only standard spikes are sensed. Ship, UFO, ball, wave, spider, swing, platformer controls, portals, pads, orbs, slopes, blocks, moving hazards, dual mode, and complex sequences are not yet enabled. The decision core contains preliminary policies for some additional modes, but they are not connected to validated live sensors and controls.
+
+The death-based timing adjustment is an early heuristic. It uses the reported collision object and player position as a coarse early/late signal; it is not yet trajectory-based learning or a trained neural network. The mod is not an all-level solver.
 
 ## Build
 
-Requires Geode SDK 4.4.0 and an Android NDK/toolchain suitable for the target device.
+Requires Geode SDK 4.4.0 and a compatible Android NDK/toolchain for the target Geometry Dash Android 2.2081 installation.
 
 ```sh
 cd ai-level-completer
 geode build
 ```
 
-This source snapshot has not yet been compiled or tested in a live Android Geometry Dash installation. It is not an installable .geode release until that verification is complete.
+The current source has not been compiled against the Android Geode SDK or tested inside Geometry Dash. No installable `.geode` package has been produced yet. Do not treat this prototype as a release until that build and in-game verification are complete.
