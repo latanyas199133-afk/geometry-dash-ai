@@ -13,6 +13,13 @@ int main() {
     o.hazardDistance = 40.f;
     assert(cube.decide(o).button == Button::Jump);
 
+    // Hazardous slopes use the same conservative ground-jump response.
+    Agent slopeAgent;
+    o.hazard = Hazard::Slope;
+    o.hazardDistance = 40.f;
+    assert(slopeAgent.decide(o).button == Button::Jump);
+    o.hazard = Hazard::Spike;
+
     Agent safeCube;
     o.hazardDistance = 120.f;
     assert(safeCube.decide(o).button == Button::None);
