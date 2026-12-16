@@ -39,6 +39,10 @@ struct Observation {
     bool gravityInverted = false;
     float playerHeight = 30.f;
     bool alive = true;
+    // A recognized ordinary orb whose live rectangle currently overlaps the player.
+    bool orbTouching = false;
+    // Stable GameObject identity; zero means no orb target is available.
+    std::uintptr_t orbIdentity = 0;
     // Optional next-platform geometry supplied by the live game adapter.
     bool platformValid = false;
     float platformDistance = 10000.f;
@@ -53,6 +57,8 @@ struct Observation {
 struct Action {
     Button button = Button::None;
     bool hold = false;
+    // Request a fresh one-update press edge rather than a sustained input.
+    bool tap = false;
 };
 
 // Distance from the player's X coordinate to the near face of an obstacle.
@@ -241,6 +247,22 @@ inline constexpr Hazard classifyHazardObjectId(int id) {
     }
 }
 
+// First-pass allowlist for ordinary, jump-activated orbs. Special/dash/teleport
+// objects are intentionally excluded until their activation rules are modeled.
+inline constexpr bool isSupportedOrbObjectId(int id) {
+    switch (id) {
+        case 36:   // Yellow
+        case 141:  // Pink
+        case 1332: // Red
+        case 84:   // Blue
+        case 1022: // Green
+        case 1333: // Black
+            return true;
+        default:
+            return false;
+    }
+}
+
 // Only ordinary solid blocks define the floor and ceiling of a flying
 // corridor. Lethal objects must never be mistaken for safe surfaces.
 inline constexpr bool isVerticalCorridorBoundary(int objectId) {
@@ -289,6 +311,21 @@ public:
 
     Action decide(Observation const& o) {
         if (!o.alive) return {};
+        // Orbs are activated with a fresh jump edge while the player overlaps
+        // their hitbox. Restrict this first pass to tap/hold ground modes.
+        if (o.mode == Mode::Cube || o.mode == Mode::Robot) {
+            if (!o.orbTouching || o.orbIdentity == 0) {
+                m_orbLatched = false;
+                m_latchedOrbIdentity = 0;
+            } else if (!m_orbLatched || m_latchedOrbIdentity != o.orbIdentity) {
+                m_orbLatched = true;
+                m_latchedOrbIdentity = o.orbIdentity;
+                return {Button::Jump, false, true};
+            }
+        } else {
+            m_orbLatched = false;
+            m_latchedOrbIdentity = 0;
+        }
         switch (o.mode) {
             case Mode::Cube:
             case Mode::Robot:
@@ -320,6 +357,8 @@ public:
         m_latchedBallSurfaceX = 0.f;
         m_latchedBallSurface = Hazard::None;
         m_latchedBallHazardIdentity = 0;
+        m_orbLatched = false;
+        m_latchedOrbIdentity = 0;
     }
 
     LearnedTiming const& timing() const { return m_timing; }
@@ -339,6 +378,8 @@ private:
     float m_latchedBallSurfaceX = 0.f;
     Hazard m_latchedBallSurface = Hazard::None;
     std::uintptr_t m_latchedBallHazardIdentity = 0;
+    bool m_orbLatched = false;
+    std::uintptr_t m_latchedOrbIdentity = 0;
 
     Action groundJump(Observation const& o) {
         // Continue an intentional Robot hold across updates. Cube remains
