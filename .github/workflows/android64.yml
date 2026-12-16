@@ -19,6 +19,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Run offline AI decision-core tests
+        run: |
+          cmake -S ai-level-completer/tests -B /tmp/ailc-agent-tests
+          cmake --build /tmp/ailc-agent-tests --parallel
+          ctest --test-dir /tmp/ailc-agent-tests --output-on-failure
+
       - name: Build for Geometry Dash Android 64-bit
         id: build
         uses: geode-sdk/build-geode-mod@main
