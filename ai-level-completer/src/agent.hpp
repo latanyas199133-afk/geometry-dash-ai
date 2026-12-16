@@ -119,8 +119,15 @@ private:
     LearnedTiming m_timing;
     bool m_jumpLatched = false;
     bool m_platformLatched = false;
+    int m_robotHoldFramesRemaining = 0;
 
     Action groundJump(Observation const& o) {
+        // Continue an intentional Robot hold across updates. Cube remains
+        // tap-driven; Robot jump height is controlled by hold duration.
+        if (o.mode == Mode::Robot && m_robotHoldFramesRemaining > 0) {
+            --m_robotHoldFramesRemaining;
+            return {Button::Jump, true};
+        }
         // Platforming is planned separately from hazard avoidance. A higher
         // block is a landing target: jump toward its top, rather than treating
         // every ordinary block as a wall to hop over.
@@ -143,6 +150,13 @@ private:
             o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
+            if (o.mode == Mode::Robot) {
+                const int holdFrames = o.platformHeightDelta > 8.f
+                    ? std::clamp(static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10)
+                    : 0;
+                m_robotHoldFramesRemaining = holdFrames;
+                return {Button::Jump, holdFrames > 0};
+            }
             return {Button::Jump, false};
         }
 
@@ -153,6 +167,13 @@ private:
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
         if (approaching && o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
+            if (o.mode == Mode::Robot && o.platformHeightDelta > 8.f) {
+                const int holdFrames = std::clamp(
+                    static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10
+                );
+                m_robotHoldFramesRemaining = holdFrames;
+                return {Button::Jump, true};
+            }
             return {Button::Jump, false};
         }
         return {};
