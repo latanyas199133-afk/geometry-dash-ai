@@ -303,7 +303,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
 
         const auto playerRect = player->getObjectRect();
-        if (!player->m_isRobot) {
+        if (!player->m_isRobot && !player->m_isBall) {
             g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), player->getPositionY(), dt);
         }
         const float playerBottomY = playerRect.origin.y;
@@ -348,7 +348,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
             g_brain.jumpButtonHeld = false;
         }
         g_brain.jumpPressedThisFrame = wantsJump;
-        if (!player->m_isRobot && wantsJump && player->m_isOnGround &&
+        if (!player->m_isRobot && !player->m_isBall && wantsJump && player->m_isOnGround &&
             !g_brain.measuringCubeJump && !g_brain.cubeJumpPending) {
             g_brain.cubeJumpPending = true;
             g_brain.cubeJumpPendingFrames = 0;
