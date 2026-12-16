@@ -232,6 +232,23 @@ int main() {
     o.hazardDistance = 120.f;
     assert(safeCube.decide(o).button == Button::None);
 
+    // A different nearby hazard must re-arm the jump latch even if there was
+    // no empty frame between the old and new hazard targets.
+    assert(isNewHazardTarget(true, 100.f, true, 180.f));
+    assert(!isNewHazardTarget(true, 100.f, true, 100.f));
+    assert(isNewHazardTarget(true, 100.f, false, 0.f));
+    Agent rapidHazards;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.hazardGeometryValid = true;
+    o.hazardWorldX = 100.f;
+    assert(rapidHazards.decide(o).button == Button::Jump);
+    o.hazardWorldX = 180.f;
+    assert(rapidHazards.decide(o).button == Button::Jump);
+
     // The same hazard must not trigger repeated jumps while the player is airborne.
     Agent latchedCube;
     o.hazardDistance = 40.f;
