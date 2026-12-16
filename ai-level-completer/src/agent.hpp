@@ -71,6 +71,17 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
     return distance + std::abs(heightDelta) * 0.5f - widthBonus;
 }
 
+// Two-step route cost: favor a reachable continuation, but keep terminal
+// platforms selectable by applying a finite dead-end penalty instead of
+// rejecting them. The successor cost is discounted because it is one jump
+// farther into the future.
+inline float platformRouteScoreWithLookahead(float distance, float heightDelta,
+        float width, bool hasReachableSuccessor, float successorScore) {
+    const float immediateScore = platformRouteScore(distance, heightDelta, width);
+    if (!hasReachableSuccessor) return immediateScore + 48.f;
+    return immediateScore + 0.35f * std::max(0.f, successorScore);
+}
+
 // Conservative cube-route envelope. Geometry Dash's live horizontal speed is
 // supplied by the adapter; 0.42 seconds is an initial flight-time estimate,
 // not a claim of exact physics. The landing interval must overlap the range
