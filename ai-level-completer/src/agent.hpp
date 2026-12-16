@@ -36,6 +36,15 @@ inline float leadingEdgeDistance(float playerX, float rectLeft, float rectWidth)
     return rectLeft + std::max(0.f, rectWidth) - playerX;
 }
 
+// Classify only object families explicitly exposed by the 2.2081 bindings.
+// Ordinary solid-block detection is intentionally not inferred from IDs.
+inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock) {
+    if (spike) return Hazard::Spike;
+    if (hazardousSlope) return Hazard::Slope;
+    if (invisibleBlock) return Hazard::Block;
+    return Hazard::None;
+}
+
 struct LearnedTiming {
     float takeoffLead = 48.f;
     float correction = 0.f;
