@@ -171,6 +171,31 @@ namespace ai_level_completer {
         bool valid = false;
     };
 
+    static bool jumpArcClearOfLethalObjects(PlayLayer* layer,
+            float startFrontX, float startBottomY, float playerWidth,
+            float playerHeight, float horizontalSpeed, float flightTime,
+            float jumpApex, float landingHeightDelta) {
+        if (!layer || !layer->m_objects) return true;
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || object->m_isNoTouch || object->m_isPassable ||
+                object->m_isDecoration || object->m_isDecoration2) continue;
+            auto kind = ailc::classifyHazardObjectId(object->m_objectID);
+            if (kind == ailc::Hazard::None && object->m_slopeIsHazard)
+                kind = ailc::Hazard::Slope;
+            if (kind == ailc::Hazard::None && object->m_isInvisibleBlock)
+                kind = ailc::Hazard::Block;
+            if (kind == ailc::Hazard::None) continue;
+            const auto rect = object->getObjectRect();
+            if (!ailc::jumpArcClearsHazard(
+                    rect.origin.x - startFrontX, rect.size.width,
+                    rect.origin.y - startBottomY, rect.size.height,
+                    playerWidth, playerHeight, horizontalSpeed, flightTime,
+                    jumpApex, landingHeightDelta)) return false;
+        }
+        return true;
+    }
+
     // Find a genuinely different landing route. Same-height and lower
     // platforms count only when there is a measurable gap after the block
     // currently supporting the player. This prevents every ordinary floor
@@ -229,6 +254,12 @@ namespace ai_level_completer {
             if (!ailc::isReachablePlatformJumpTarget(
                     dx, heightDelta, rect.size.width, hasSupport, gapAfterSupport,
                     horizontalSpeed, jumpFlightTime, jumpApex)) continue;
+            const float playerWidth = std::max(0.f, playerRightX - playerLeftX);
+            const float playerHeight = player
+                ? player->getObjectRect().size.height : 30.f;
+            if (!jumpArcClearOfLethalObjects(layer, playerRightX, playerBottomY,
+                    playerWidth, playerHeight, horizontalSpeed, jumpFlightTime,
+                    jumpApex, heightDelta)) continue;
 
             candidates.push_back({
                 dx, top, rect.size.width, rect.origin.x,
@@ -263,44 +294,14 @@ namespace ai_level_completer {
                 const float successorTop = rect.origin.y + rect.size.height;
                 const float successorHeightDelta = successorTop - candidate.topY;
 
-                // Do not reward a geometrically reachable continuation if a
-                // recognized lethal object lies between this landing and the
-                // successor platform. This is a conservative horizontal check;
-                // the controller still handles the actual next jump separately.
-                bool hazardBlocksSuccessor = false;
-                for (unsigned int hazardIndex = 0;
-                        hazardIndex < layer->m_objects->count(); ++hazardIndex) {
-                    auto* hazardObject = static_cast<GameObject*>(
-                        layer->m_objects->objectAtIndex(hazardIndex));
-                    if (!hazardObject || hazardObject->m_isNoTouch ||
-                        hazardObject->m_isPassable || hazardObject->m_isDecoration ||
-                        hazardObject->m_isDecoration2) continue;
-
-                    auto hazardKind = ailc::classifyHazardObjectId(hazardObject->m_objectID);
-                    if (hazardKind == ailc::Hazard::None && hazardObject->m_slopeIsHazard)
-                        hazardKind = ailc::Hazard::Slope;
-                    if (hazardKind == ailc::Hazard::None && hazardObject->m_isInvisibleBlock)
-                        hazardKind = ailc::Hazard::Block;
-                    if (hazardKind == ailc::Hazard::None) continue;
-
-                    const auto hazardRect = hazardObject->getObjectRect();
-                    const float hazardLeft = hazardRect.origin.x;
-                    const float hazardRight = hazardLeft + hazardRect.size.width;
-                    const float successorRight = rect.origin.x + rect.size.width;
-                    // Test rectangle overlap, not only the hazard's left edge:
-                    // wide hazards can begin before candidateRight and still
-                    // extend into the next jump corridor.
-                    if (hazardRight <= candidateRight || hazardLeft >= successorRight)
-                        continue;
-                    const float hazardDistance =
-                        std::max(0.f, ailc::approachDistance(candidateRight, hazardLeft));
-                    if (ailc::lethalHazardBeforePlatformLanding(
-                            hazardKind, hazardDistance, successorDistance, rect.size.width)) {
-                        hazardBlocksSuccessor = true;
-                        break;
-                    }
-                }
-                if (hazardBlocksSuccessor) continue;
+                // Check the estimated swept jump path from this landing
+                // to the successor, not just horizontal rectangle overlap.
+                const float playerWidth = std::max(0.f, playerRightX - playerLeftX);
+                const float playerHeight = player
+                    ? player->getObjectRect().size.height : 30.f;
+                if (!jumpArcClearOfLethalObjects(layer, candidateRight,
+                        candidate.topY, playerWidth, playerHeight, horizontalSpeed,
+                        jumpFlightTime, jumpApex, successorHeightDelta)) continue;
 
                 if (!ailc::isReachablePlatformJumpTarget(
                         successorDistance, successorHeightDelta, rect.size.width,
