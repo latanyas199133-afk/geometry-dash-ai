@@ -65,6 +65,13 @@ inline bool shouldRunAgent(bool autoLevel, bool autoPlayEnabled) {
 
 // Defer manual takeoff when an automatic pad is encountered before the
 // hazard/platform that would otherwise trigger a jump.
+inline bool padOverlapsPlayerRoute(float padBottom, float padTop,
+                                  float playerBottom, float playerTop,
+                                  float tolerance = 4.f) {
+    return padTop + tolerance >= playerBottom &&
+        padBottom - tolerance <= playerTop;
+}
+
 inline bool shouldDeferJumpForPad(bool padValid, float padDistance, float targetDistance) {
     return padValid && padDistance >= 0.f && padDistance < targetDistance;
 }
