@@ -5,5 +5,19 @@
   "name": "AI Level Completer",
   "version": "0.1.0",
   "developer": "Latanya",
-  "description": "An offline autonomous Geometry Dash player that observes gameplay, makes decisions, and learns from attempts."
+  "description": "An offline autonomous Geometry Dash player that observes gameplay, makes decisions, and learns from attempts.",
+  "settings": {
+    "auto-play": {
+      "type": "bool",
+      "name": "Enable AI Auto-Play",
+      "description": "Let AI Level Completer control the player in supported modes (currently Cube and Robot).",
+      "default": true
+    },
+    "learn-from-deaths": {
+      "type": "bool",
+      "name": "Learn From Deaths",
+      "description": "Adjust the saved jump-timing estimate after reported spike collisions.",
+      "default": true
+    }
+  }
 }
