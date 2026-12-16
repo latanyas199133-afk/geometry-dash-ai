@@ -246,6 +246,38 @@ namespace ai_level_completer {
 
                 const float successorTop = rect.origin.y + rect.size.height;
                 const float successorHeightDelta = successorTop - candidate.topY;
+
+                // Do not reward a geometrically reachable continuation if a
+                // recognized lethal object lies between this landing and the
+                // successor platform. This is a conservative horizontal check;
+                // the controller still handles the actual next jump separately.
+                bool hazardBlocksSuccessor = false;
+                for (unsigned int hazardIndex = 0;
+                        hazardIndex < layer->m_objects->count(); ++hazardIndex) {
+                    auto* hazardObject = static_cast<GameObject*>(
+                        layer->m_objects->objectAtIndex(hazardIndex));
+                    if (!hazardObject || hazardObject->m_isNoTouch ||
+                        hazardObject->m_isPassable || hazardObject->m_isDecoration ||
+                        hazardObject->m_isDecoration2) continue;
+
+                    auto hazardKind = ailc::classifyHazardObjectId(hazardObject->m_objectID);
+                    if (hazardKind == ailc::Hazard::None && hazardObject->m_slopeIsHazard)
+                        hazardKind = ailc::Hazard::Slope;
+                    if (hazardKind == ailc::Hazard::None && hazardObject->m_isInvisibleBlock)
+                        hazardKind = ailc::Hazard::Block;
+                    if (hazardKind == ailc::Hazard::None) continue;
+
+                    const auto hazardRect = hazardObject->getObjectRect();
+                    const float hazardDistance =
+                        ailc::approachDistance(candidateRight, hazardRect.origin.x);
+                    if (ailc::lethalHazardBeforePlatformLanding(
+                            hazardKind, hazardDistance, successorDistance, rect.size.width)) {
+                        hazardBlocksSuccessor = true;
+                        break;
+                    }
+                }
+                if (hazardBlocksSuccessor) continue;
+
                 if (!ailc::isReachablePlatformJumpTarget(
                         successorDistance, successorHeightDelta, rect.size.width,
                         true, successorDistance, horizontalSpeed, jumpFlightTime, jumpApex)) continue;
