@@ -9,7 +9,6 @@ using namespace geode::prelude;
 namespace ai_level_completer {
     struct Brain {
         ailc::Agent agent;
-        bool enabled = true;
         bool jumpPressedThisFrame = false;
         int deaths = 0;
 
@@ -27,21 +26,20 @@ namespace ai_level_completer {
         void recordDeath(PlayerObject* player, GameObject* collision) {
             ++deaths;
 
-            // Only tune timing when the reported collision is a standard spike.
-            // This is a coarse signal; later versions will use recorded trajectory
-            // and hitbox data to distinguish early and late inputs more reliably.
-            if (player && collision && collision->m_objectID == 8) {
+            // Death totals are always retained. Timing adaptation is optional.
+            if (Mod::get()->getSettingValue<bool>("learn-from-deaths") &&
+                player && collision && collision->m_objectID == 8) {
                 if (player->getPositionX() >= collision->getPositionX()) {
                     agent.learnLateDeath();
                 } else {
                     agent.learnEarlyDeath();
                 }
+                Mod::get()->setSavedValue<float>(
+                    "jump_timing_correction", agent.timing().correction
+                );
             }
 
             Mod::get()->setSavedValue<int>("learned_deaths", deaths);
-            Mod::get()->setSavedValue<float>(
-                "jump_timing_correction", agent.timing().correction
-            );
             jumpPressedThisFrame = false;
         }
     };
@@ -69,9 +67,7 @@ namespace ai_level_completer {
     }
 
     static bool isSupportedMode(PlayerObject* player) {
-        // This first live integration intentionally supports only cube and robot.
-        // Ship, UFO, ball, wave, spider and swing remain disabled until their
-        // sensors and control semantics are separately validated.
+        // Live control is intentionally restricted to Cube and Robot for now.
         return player && !player->m_isShip && !player->m_isBird &&
             !player->m_isBall && !player->m_isDart && !player->m_isSpider &&
             !player->m_isSwing;
@@ -106,7 +102,8 @@ class $modify(AILCPlayLayer, PlayLayer) {
             m_fields->deathRecorded = false;
         }
 
-        if (!g_brain.enabled || player->m_isDead || !isSupportedMode(player)) {
+        const bool autoPlay = Mod::get()->getSettingValue<bool>("auto-play");
+        if (!autoPlay || player->m_isDead || !isSupportedMode(player)) {
             if (g_brain.jumpPressedThisFrame) {
                 player->releaseButton(PlayerButton::Jump);
                 g_brain.jumpPressedThisFrame = false;
