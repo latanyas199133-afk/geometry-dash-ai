@@ -10,6 +10,7 @@ namespace ai_level_completer {
     struct Brain {
         ailc::Agent agent;
         bool jumpPressedThisFrame = false;
+        bool jumpButtonHeld = false;
         int deaths = 0;
 
         void load() {
@@ -21,6 +22,7 @@ namespace ai_level_completer {
             deaths = static_cast<int>(timing.deaths);
             agent = ailc::Agent(timing);
             jumpPressedThisFrame = false;
+            jumpButtonHeld = false;
         }
 
         void recordDeath(PlayerObject* player, GameObject* collision) {
@@ -43,6 +45,7 @@ namespace ai_level_completer {
 
             Mod::get()->setSavedValue<int>("learned_deaths", deaths);
             jumpPressedThisFrame = false;
+            jumpButtonHeld = false;
         }
     };
 
@@ -167,18 +170,12 @@ class $modify(AILCPlayLayer, PlayLayer) {
 
         const bool autoPlay = Mod::get()->getSettingValue<bool>("auto-play");
         if (!autoPlay || player->m_isDead || !isSupportedMode(player)) {
-            if (g_brain.jumpPressedThisFrame) {
+            if (g_brain.jumpButtonHeld) {
                 player->releaseButton(PlayerButton::Jump);
-                g_brain.jumpPressedThisFrame = false;
+                g_brain.jumpButtonHeld = false;
             }
-            return;
-        }
-
-        // Keep the jump to a one-frame tap. The decision core latches the
-        // approaching hazard so it cannot repeatedly press during the same jump.
-        if (g_brain.jumpPressedThisFrame) {
-            player->releaseButton(PlayerButton::Jump);
             g_brain.jumpPressedThisFrame = false;
+            return;
         }
 
         const auto target = nextHazard(this, player->getPositionX());
@@ -202,10 +199,15 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.alive = !player->m_isDead;
 
         const auto action = g_brain.agent.decide(observation);
-        if (action.button == ailc::Button::Jump) {
+        const bool wantsJump = action.button == ailc::Button::Jump;
+        if (wantsJump && !g_brain.jumpButtonHeld) {
             player->pushButton(PlayerButton::Jump);
-            g_brain.jumpPressedThisFrame = true;
+            g_brain.jumpButtonHeld = true;
+        } else if (!wantsJump && g_brain.jumpButtonHeld) {
+            player->releaseButton(PlayerButton::Jump);
+            g_brain.jumpButtonHeld = false;
         }
+        g_brain.jumpPressedThisFrame = wantsJump;
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
