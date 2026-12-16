@@ -12,6 +12,16 @@ int main() {
     assert(approachDistance(100.f, 130.f) == 30.f);
     assert(approachDistance(100.f, 80.f) == -20.f);
 
+    // Continuous floor blocks are not jump targets. A higher landing is,
+    // and same/lower landings require a real gap from the supporting block.
+    assert(!isPlatformJumpTarget(0.f, true, 0.f));
+    assert(!isPlatformJumpTarget(-20.f, true, 20.f));
+    assert(isPlatformJumpTarget(24.f, false, 0.f));
+    assert(isPlatformJumpTarget(0.f, true, 40.f));
+    assert(isPlatformJumpTarget(-60.f, true, 45.f));
+    assert(!isPlatformJumpTarget(-100.f, true, 45.f));
+    assert(!isPlatformJumpTarget(0.f, false, 45.f));
+
     // Route scoring prefers a wider landing at equal distance/height and
     // penalizes large vertical changes.
     assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
