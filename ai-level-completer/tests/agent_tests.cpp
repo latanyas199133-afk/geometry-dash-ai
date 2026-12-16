@@ -187,6 +187,7 @@ int main() {
     o.grounded = true;
     o.platformValid = true;
     o.platformDistance = 40.f;
+    o.platformWidth = 48.f;
     o.platformHeightDelta = 48.f;
     auto robotTakeoff = robotHoldAgent.decide(o);
     assert(robotTakeoff.button == Button::Jump);
