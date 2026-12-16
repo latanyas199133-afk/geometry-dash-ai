@@ -110,7 +110,7 @@ inline bool isPlatformLandingReachable(float distance, float heightDelta,
     const float overlap = std::max(0.f,
         std::min(platformFar, landingMax) - std::max(platformNear, landingMin));
     const float requiredOverlap = std::min(width,
-        std::max(12.f, std::min(24.f, width * 0.5f)));
+        std::max(6.f, std::min(12.f, width * 0.25f)));
     return overlap >= requiredOverlap;
 }
 
