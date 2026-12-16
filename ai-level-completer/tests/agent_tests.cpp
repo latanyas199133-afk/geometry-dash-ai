@@ -54,6 +54,12 @@ int main() {
     o.platformDistance = 35.f;
     assert(levelPlatformAgent.decide(o).button == Button::Jump);
 
+    // A lower platform is a drop target, not a reason to jump upward.
+    Agent lowerPlatformAgent;
+    o.platformHeightDelta = -60.f;
+    o.platformDistance = 45.f;
+    assert(lowerPlatformAgent.decide(o).button == Button::None);
+
     // Do not jump for a platform immediately adjacent to the player's feet.
     Agent adjacentPlatformAgent;
     o.platformDistance = 4.f;
