@@ -217,8 +217,9 @@ int main() {
     const float longerConnectedRoute = platformRouteScoreWithLookahead(
         80.f, 24.f, 48.f, true, 40.f);
     assert(longerConnectedRoute < shortDeadEndRoute);
-    // A route without a successor remains eligible at its immediate score.
-    assert(std::abs(shortDeadEndRoute - platformRouteScore(50.f, 24.f, 48.f)) < 0.01f);
+    // A route without a successor stays eligible, with a finite dead-end penalty.
+    assert(std::abs(shortDeadEndRoute -
+        (platformRouteScore(50.f, 24.f, 48.f) + 48.f)) < 0.01f);
 
     // Route-envelope checks: the target must overlap the predicted landing
     // interval; being close is not enough if the platform is too short or far.
