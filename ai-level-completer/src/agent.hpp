@@ -33,8 +33,9 @@ struct Observation {
     float jumpFlightTime = 0.42f;
     float jumpApex = 48.f;
     bool grounded = false;
-    // True when Ball gravity currently pulls toward the ceiling.
+    // Ball gravity direction comes from PlayerObject::m_isUpsideDown.
     bool gravityInverted = false;
+    float playerHeight = 30.f;
     bool alive = true;
     // Optional next-platform geometry supplied by the live game adapter.
     bool platformValid = false;
@@ -383,19 +384,26 @@ private:
     }
 
     Action ballFlip(Observation const& o) {
-        const bool nearBoundary = o.hazardDistance >= 0.f && o.hazardDistance <=
+        const bool nearHazard = o.hazardDistance >= 0.f && o.hazardDistance <=
             std::max(36.f, o.horizontalSpeed * 0.10f);
-        if (!nearBoundary) {
+        if (!nearHazard) {
             m_ballFlipLatched = false;
             m_latchedBallSurface = Hazard::None;
             return {};
         }
 
-        // Ball should flip only when contacting the surface gravity currently
-        // pulls toward. A surface on the opposite side is not a valid trigger.
-        const Hazard gravitySurface = o.gravityInverted ? Hazard::Ceiling : Hazard::Floor;
-        if (o.hazard != gravitySurface || !o.grounded) {
-            if (m_ballFlipLatched && (o.hazard != m_latchedBallSurface ||
+        const bool lethal = o.hazard == Hazard::Spike || o.hazard == Hazard::Saw ||
+            o.hazard == Hazard::Animated || o.hazard == Hazard::Block ||
+            o.hazard == Hazard::Slope;
+        // Ball must have actual collision geometry. Do not guess when the
+        // adapter cannot tell whether the obstacle intersects the player's
+        // vertical lane (including a small collision tolerance).
+        const float collisionMargin = 12.f;
+        const bool overlapsPlayer = o.hazardGeometryValid &&
+            o.hazardBottomDelta <= std::max(12.f, o.playerHeight + collisionMargin) &&
+            o.hazardTopDelta >= -collisionMargin;
+        if (!lethal || !overlapsPlayer || !o.grounded) {
+            if (m_ballFlipLatched && (!lethal || !o.hazardGeometryValid ||
                     std::abs(o.hazardWorldX - m_latchedBallSurfaceX) > 0.5f)) {
                 m_ballFlipLatched = false;
                 m_latchedBallSurface = Hazard::None;
@@ -403,12 +411,11 @@ private:
             return {};
         }
 
-        // One input per physical surface target. Keep the latch until the
-        // surface is left or a distinct surface is observed.
-        const bool sameSurface = m_ballFlipLatched &&
-            o.hazard == m_latchedBallSurface &&
+        // Ball input reverses gravity. Latch the physical hazard target so
+        // holding the same collision in the scan cannot flip gravity twice.
+        const bool sameHazard = m_ballFlipLatched &&
             std::abs(o.hazardWorldX - m_latchedBallSurfaceX) <= 0.5f;
-        if (sameSurface) return {};
+        if (sameHazard) return {};
 
         m_ballFlipLatched = true;
         m_latchedBallSurface = o.hazard;
