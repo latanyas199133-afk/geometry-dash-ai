@@ -65,6 +65,50 @@ int main() {
     assert(classifyHazardObjectId(98) == Hazard::Saw);
     assert(classifyHazardObjectId(918) == Hazard::Animated);
     assert(classifyHazardObjectId(1327) == Hazard::Animated);
+
+    // Invisible spike variants must be detected even though they are not
+    // ordinary visible spike sprites.
+    assert(classifyHazardObjectId(144) == Hazard::Spike);
+    assert(classifyHazardObjectId(145) == Hazard::Spike);
+    assert(classifyHazardObjectId(205) == Hazard::Spike);
+    assert(classifyHazardObjectId(459) == Hazard::Spike);
+
+    // Explicit 2.0 hazard objects: spiked shapes, saws, spike blades,
+    // wide/round hazards, and hazardous slopes/blocks.
+    assert(classifyHazardObjectId(1701) == Hazard::Spike);
+    assert(classifyHazardObjectId(1702) == Hazard::Spike);
+    assert(classifyHazardObjectId(1703) == Hazard::Spike);
+    assert(classifyHazardObjectId(1705) == Hazard::Saw);
+    assert(classifyHazardObjectId(1706) == Hazard::Saw);
+    assert(classifyHazardObjectId(1707) == Hazard::Saw);
+    assert(classifyHazardObjectId(1708) == Hazard::Spike);
+    assert(classifyHazardObjectId(1709) == Hazard::Spike);
+    assert(classifyHazardObjectId(1710) == Hazard::Spike);
+    assert(classifyHazardObjectId(1716) == Hazard::Spike);
+    assert(classifyHazardObjectId(1717) == Hazard::Slope);
+    assert(classifyHazardObjectId(1718) == Hazard::Slope);
+    assert(classifyHazardObjectId(1722) == Hazard::Spike);
+    assert(classifyHazardObjectId(1723) == Hazard::Slope);
+    assert(classifyHazardObjectId(1724) == Hazard::Slope);
+    assert(classifyHazardObjectId(1725) == Hazard::Spike);
+    assert(classifyHazardObjectId(1726) == Hazard::Spike);
+    assert(classifyHazardObjectId(1727) == Hazard::Spike);
+    assert(classifyHazardObjectId(1728) == Hazard::Spike);
+    assert(classifyHazardObjectId(1729) == Hazard::Spike);
+    assert(classifyHazardObjectId(1730) == Hazard::Block);
+    assert(classifyHazardObjectId(1731) == Hazard::Block);
+    assert(classifyHazardObjectId(1732) == Hazard::Slope);
+    assert(classifyHazardObjectId(1733) == Hazard::Slope);
+    assert(classifyHazardObjectId(1734) == Hazard::Saw);
+    assert(classifyHazardObjectId(1735) == Hazard::Saw);
+    assert(classifyHazardObjectId(1736) == Hazard::Saw);
+
+    // Spike-shaped decorations/fakes are not lethal and must stay ignored.
+    assert(classifyHazardObjectId(18) == Hazard::None);
+    assert(classifyHazardObjectId(191) == Hazard::None);
+    assert(classifyHazardObjectId(198) == Hazard::None);
+    assert(classifyHazardObjectId(199) == Hazard::None);
+    assert(classifyHazardObjectId(393) == Hazard::None);
     assert(classifyHazardObjectId(1) == Hazard::None);
     assert(classifyHazardObjectId(999999) == Hazard::None);
 
