@@ -463,6 +463,22 @@ int main() {
     o.hazardWorldX = 360.f;
     assert(normalGravityBall.decide(o).button == Button::Jump);
 
+    // Two different hazard types can occupy the same X coordinate; the
+    // second is a distinct collision target and must not be suppressed.
+    Agent sameXDifferentHazardBall;
+    o = {};
+    o.mode = Mode::Ball;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 20.f;
+    o.hazardWorldX = 410.f;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 0.f;
+    o.hazardTopDelta = 24.f;
+    o.grounded = true;
+    assert(sameXDifferentHazardBall.decide(o).button == Button::Jump);
+    o.hazard = Hazard::Saw;
+    assert(sameXDifferentHazardBall.decide(o).button == Button::Jump);
+
     // Upside-down Ball uses the same verified collision geometry.
     Agent invertedGravityBall;
     o = {};
