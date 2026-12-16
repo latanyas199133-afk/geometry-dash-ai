@@ -192,7 +192,8 @@ class $modify(AILCPlayLayer, PlayLayer) {
 
         const auto playerRect = player->getObjectRect();
         const float playerBottomY = playerRect.origin.y;
-        const auto target = nextHazard(this, player->getPositionX(), playerBottomY);
+        const float playerFrontX = playerRect.origin.x + playerRect.size.width;
+        const auto target = nextHazard(this, playerFrontX, playerBottomY);
         ailc::Observation observation;
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
         observation.hazard = target.kind;
