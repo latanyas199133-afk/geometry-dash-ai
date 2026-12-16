@@ -442,57 +442,81 @@ int main() {
     o.playerY = 50.f;
     assert(ufo.decide(o).button == Button::None);
 
-    // Ball flips only at the surface toward which gravity currently pulls.
+    // Ball flips gravity to avoid a lethal obstacle intersecting its lane.
     Agent normalGravityBall;
     o = {};
     o.mode = Mode::Ball;
-    o.hazard = Hazard::Floor;
+    o.hazard = Hazard::Spike;
     o.hazardDistance = 20.f;
     o.hazardWorldX = 300.f;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 0.f;
+    o.hazardTopDelta = 24.f;
+    o.playerHeight = 30.f;
     o.grounded = true;
     o.gravityInverted = false;
     assert(normalGravityBall.decide(o).button == Button::Jump);
 
-    // The same surface cannot cause repeated flips while it remains targeted.
+    // The same physical hazard must not cause repeated gravity flips.
     assert(normalGravityBall.decide(o).button == Button::None);
-    // A distinct surface target can trigger the next flip.
+    // A new hazard target can trigger a new flip.
     o.hazardWorldX = 360.f;
     assert(normalGravityBall.decide(o).button == Button::Jump);
 
+    // Upside-down Ball uses the same verified collision geometry.
     Agent invertedGravityBall;
     o = {};
     o.mode = Mode::Ball;
-    o.hazard = Hazard::Ceiling;
+    o.hazard = Hazard::Saw;
     o.hazardDistance = 20.f;
     o.hazardWorldX = 420.f;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 26.f;
+    o.hazardTopDelta = 54.f;
+    o.playerHeight = 30.f;
     o.grounded = true;
     o.gravityInverted = true;
     assert(invertedGravityBall.decide(o).button == Button::Jump);
 
-    // A surface opposite the current gravity direction must not trigger.
-    Agent wrongSurfaceBall;
-    o.gravityInverted = false;
-    assert(wrongSurfaceBall.decide(o).button == Button::None);
-    o.hazard = Hazard::Floor;
-    o.hazardDistance = 80.f;
-    assert(wrongSurfaceBall.decide(o).button == Button::None);
+    // Do not flip for a hazard outside the player's vertical collision lane.
+    Agent highHazardBall;
+    o.hazardBottomDelta = 80.f;
+    o.hazardTopDelta = 110.f;
+    assert(highHazardBall.decide(o).button == Button::None);
 
-    // A flip latch is cleared after leaving the boundary, allowing a later
-    // contact with the same world-space surface to trigger again.
+    // Do not guess when the adapter cannot supply collision geometry.
+    Agent unknownGeometryBall;
+    o.hazardBottomDelta = 0.f;
+    o.hazardTopDelta = 24.f;
+    o.hazardGeometryValid = false;
+    assert(unknownGeometryBall.decide(o).button == Button::None);
+
+    // Do not flip while airborne or for non-lethal objects.
+    Agent airborneBall;
+    o.hazardGeometryValid = true;
+    o.grounded = false;
+    assert(airborneBall.decide(o).button == Button::None);
+    Agent harmlessBall;
+    o.grounded = true;
+    o.hazard = Hazard::None;
+    assert(harmlessBall.decide(o).button == Button::None);
+
+    // Leaving the hazard range clears the latch; retry clears it as well.
     Agent returningBall;
     o = {};
     o.mode = Mode::Ball;
-    o.hazard = Hazard::Floor;
+    o.hazard = Hazard::Spike;
     o.hazardDistance = 20.f;
     o.hazardWorldX = 500.f;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 0.f;
+    o.hazardTopDelta = 24.f;
     o.grounded = true;
     assert(returningBall.decide(o).button == Button::Jump);
     o.hazardDistance = 80.f;
     assert(returningBall.decide(o).button == Button::None);
     o.hazardDistance = 20.f;
     assert(returningBall.decide(o).button == Button::Jump);
-
-    // Retry clears transient Ball state.
     returningBall.resetEpisode();
     assert(returningBall.decide(o).button == Button::Jump);
 }
