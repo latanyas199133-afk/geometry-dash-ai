@@ -173,7 +173,7 @@ inline bool jumpArcClearsHazard(float hazardDistance, float hazardWidth,
     for (int i = 0; i <= samples; ++i) {
         const float t = landingTime * (static_cast<float>(i) / samples);
         const float progress = std::max(0.f, horizontalSpeed) * t;
-        const float normalizedTime = std::clamp(t / baseDuration, 0.f, 1.f);
+        const float normalizedTime = t / baseDuration;
         const float verticalOffset = 4.f * apex * normalizedTime * (1.f - normalizedTime);
         const float playerLeft = progress - safePlayerWidth;
         const float playerRight = progress;
