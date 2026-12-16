@@ -81,13 +81,13 @@ private:
 
     Action groundJump(Observation const& o) {
         const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block;
-        const bool shouldJump = relevant && o.grounded &&
-            o.hazardDistance >= 0.f && o.hazardDistance <= m_timing.lead();
-        if (shouldJump && !m_jumpLatched) {
+        const bool approaching = relevant && o.hazardDistance >= 0.f &&
+            o.hazardDistance <= m_timing.lead();
+        if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
+        if (approaching && o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
             return {Button::Jump, false};
         }
-        if (!shouldJump) m_jumpLatched = false;
         return {};
     }
 
@@ -111,10 +111,12 @@ private:
             std::clamp(o.hazardDistance / std::max(1.f, o.horizontalSpeed), 0.f, 0.25f);
         const bool needRise = predictedY < low;
         const bool needFall = predictedY > high;
-        if (ship) return {Button::Jump, needRise};
-        // Wave changes vertical direction with each press/release. The adapter
-        // must translate this target into a controlled button edge.
-        return {Button::Jump, needRise};
+        // A missing button with hold=false means release. Both ship and wave
+        // ascend while held and descend while released; wave needs edge-aware
+        // translation in the game adapter.
+        if (needRise) return {Button::Jump, true};
+        if (needFall) return {Button::None, false};
+        return ship ? Action{Button::None, false} : Action{Button::None, false};
     }
 
     Action ballFlip(Observation const& o) {
