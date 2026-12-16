@@ -26,6 +26,10 @@ int main() {
     // beyond the jump apex must not hide a farther reachable landing.
     assert(!isReachablePlatformJumpTarget(
         50.f, 60.f, 48.f, false, 0.f, 300.f, 0.42f, 48.f));
+    // Robot's held-jump route filter uses the same 65-unit minimum apex
+    // as the Robot jump controller, so taller reachable landings survive.
+    assert(isReachablePlatformJumpTarget(
+        50.f, 60.f, 48.f, false, 0.f, 300.f, 0.42f, 65.f));
     assert(isReachablePlatformJumpTarget(
         70.f, 24.f, 48.f, false, 0.f, 300.f, 0.42f, 48.f));
     assert(!isReachablePlatformJumpTarget(
