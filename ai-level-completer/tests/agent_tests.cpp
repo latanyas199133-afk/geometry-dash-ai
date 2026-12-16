@@ -42,5 +42,6 @@ int main() {
     o.safeCenterY = 50.f;
     o.safeHalfHeight = 20.f;
     o.verticalVelocity = -10.f;
+    o.hazardDistance = 30.f;
     assert(ufo.decide(o).button == Button::Jump);
 }
