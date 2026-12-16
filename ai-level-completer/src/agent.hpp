@@ -385,7 +385,7 @@ private:
                 const int holdFrames = o.platformHeightDelta > 8.f
                     ? std::clamp(static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10)
                     : 0;
-                m_robotHoldFramesRemaining = holdFrames;
+                m_robotHoldFramesRemaining = std::max(0, holdFrames - 1);
                 return {Button::Jump, holdFrames > 0};
             }
             return {Button::Jump, false};
@@ -420,7 +420,7 @@ private:
                 const int holdFrames = std::clamp(
                     static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10
                 );
-                m_robotHoldFramesRemaining = holdFrames;
+                m_robotHoldFramesRemaining = std::max(0, holdFrames - 1);
                 return {Button::Jump, true};
             }
             return {Button::Jump, false};
