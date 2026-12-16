@@ -30,6 +30,12 @@ struct Action {
     bool hold = false;
 };
 
+// Horizontal distance from the player's X coordinate to an obstacle's
+// right/leading edge. Kept engine-independent so collision timing is testable.
+inline float leadingEdgeDistance(float playerX, float rectLeft, float rectWidth) {
+    return rectLeft + std::max(0.f, rectWidth) - playerX;
+}
+
 struct LearnedTiming {
     float takeoffLead = 48.f;
     float correction = 0.f;
