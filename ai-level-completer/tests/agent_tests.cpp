@@ -527,6 +527,21 @@ int main() {
     assert(ship.decide(o).hold);
     assert(ship.decide(o).button == Button::Jump);
 
+    // Wave shares vertical-corridor steering: hold to rise and release to fall.
+    Agent wave;
+    o.mode = Mode::Wave;
+    o.playerY = 10.f;
+    o.safeCenterY = 50.f;
+    o.safeHalfHeight = 20.f;
+    o.verticalVelocity = 0.f;
+    o.horizontalSpeed = 300.f;
+    o.hazardDistance = 40.f;
+    auto waveRise = wave.decide(o);
+    assert(waveRise.button == Button::Jump && waveRise.hold);
+    o.playerY = 50.f;
+    auto waveNeutral = wave.decide(o);
+    assert(waveNeutral.button == Button::None && !waveNeutral.hold);
+
     // UFO taps only when outside the safe band and near the boundary.
     Agent ufo;
     o.mode = Mode::Ufo;
