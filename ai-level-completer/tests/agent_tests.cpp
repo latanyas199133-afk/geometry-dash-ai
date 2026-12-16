@@ -26,6 +26,8 @@ int main() {
     assert(reactionTiming.leadForSpeed(400.f) == 80.f);
     assert(reactionTiming.leadForSpeed(1000.f) == 120.f);
 
+    Observation o;
+
     // Platforming: jump toward a higher block when it enters the takeoff window.
     Agent platformAgent;
     o = {};
@@ -50,7 +52,7 @@ int main() {
 
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
-    Observation o;
+    o = {};
     o.mode = Mode::Cube;
     o.grounded = true;
     o.hazard = Hazard::Spike;
