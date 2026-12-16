@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(AILCAgentTests LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(agent_tests agent_tests.cpp)
+enable_testing()
+add_test(NAME agent_tests COMMAND agent_tests)
