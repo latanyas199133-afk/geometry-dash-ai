@@ -1,43 +1,65 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include "agent.hpp"
+
 #include <algorithm>
 
 using namespace geode::prelude;
 
 namespace ai_level_completer {
     struct Brain {
+        ailc::Agent agent;
         bool enabled = true;
-        bool holdingJump = false;
-        float jumpReleaseAtX = -1.f;
-        float lastPlayerX = 0.f;
-        float estimatedSpeed = 0.f;
+        bool jumpPressedThisFrame = false;
         int deaths = 0;
-        float leadAdjustment = 0.f;
 
-        void resetAttempt() {
-            holdingJump = false;
-            jumpReleaseAtX = -1.f;
-            lastPlayerX = 0.f;
-            estimatedSpeed = 0.f;
+        void load() {
+            ailc::LearnedTiming timing;
+            timing.deaths = static_cast<std::uint32_t>(
+                std::max(0, Mod::get()->getSavedValue<int>("learned_deaths", 0))
+            );
+            timing.correction = Mod::get()->getSavedValue<float>("jump_timing_correction", 0.f);
+            deaths = static_cast<int>(timing.deaths);
+            agent = ailc::Agent(timing);
+            jumpPressedThisFrame = false;
         }
-        float jumpLead() const {
-            return std::clamp(48.f + leadAdjustment, 28.f, 82.f);
+
+        void recordDeath(PlayerObject* player, GameObject* collision) {
+            ++deaths;
+
+            // Only tune timing when the reported collision is a standard spike.
+            // This is a coarse signal; later versions will use recorded trajectory
+            // and hitbox data to distinguish early and late inputs more reliably.
+            if (player && collision && collision->m_objectID == 8) {
+                if (player->getPositionX() >= collision->getPositionX()) {
+                    agent.learnLateDeath();
+                } else {
+                    agent.learnEarlyDeath();
+                }
+            }
+
+            Mod::get()->setSavedValue<int>("learned_deaths", deaths);
+            Mod::get()->setSavedValue<float>(
+                "jump_timing_correction", agent.timing().correction
+            );
+            jumpPressedThisFrame = false;
         }
     };
 
     static Brain g_brain;
 
-    static bool isBasicHazard(GameObject* object) {
-        return object && object->m_objectID == 8; // Standard spike object.
-    }
-
     static GameObject* nextSpike(PlayLayer* layer, float playerX) {
+        if (!layer || !layer->m_objects) return nullptr;
+
         GameObject* nearest = nullptr;
         float nearestDistance = 100000.f;
-        for (auto* object : layer->m_objects) {
-            if (!isBasicHazard(object)) continue;
+        // GJBaseGameLayer::m_objects is a cocos2d::CCArray*, not a std::vector.
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || object->m_objectID != 8) continue;
+
             const float dx = object->getPositionX() - playerX;
-            if (dx < -8.f || dx > 180.f) continue;
+            if (dx < -12.f || dx > 220.f) continue;
             if (dx < nearestDistance) {
                 nearestDistance = dx;
                 nearest = object;
@@ -46,83 +68,85 @@ namespace ai_level_completer {
         return nearest;
     }
 
-    static void observeDeath() {
-        ++g_brain.deaths;
-        // Small bounded correction: a death nudges the next attempt's
-        // takeoff earlier. More precise credit assignment comes later.
-        g_brain.leadAdjustment = std::clamp(g_brain.leadAdjustment + 2.f, -18.f, 24.f);
-        Mod::get()->setSavedValue<int>("learned_deaths", g_brain.deaths);
-        Mod::get()->setSavedValue<float>("jump_lead_adjustment", g_brain.leadAdjustment);
-        g_brain.resetAttempt();
+    static bool isSupportedMode(PlayerObject* player) {
+        // This first live integration intentionally supports only cube and robot.
+        // Ship, UFO, ball, wave, spider and swing remain disabled until their
+        // sensors and control semantics are separately validated.
+        return player && !player->m_isShip && !player->m_isBird &&
+            !player->m_isBall && !player->m_isDart && !player->m_isSpider &&
+            !player->m_isSwing;
     }
 }
 
 class $modify(AILCPlayLayer, PlayLayer) {
-    struct Fields { bool deathRecorded = false; };
+    struct Fields {
+        bool deathRecorded = false;
+    };
 
     bool init(GJGameLevel* level, bool p1, bool p2) {
         if (!PlayLayer::init(level, p1, p2)) return false;
-        using namespace ai_level_completer;
-        g_brain.deaths = Mod::get()->getSavedValue<int>("learned_deaths", 0);
-        g_brain.leadAdjustment = Mod::get()->getSavedValue<float>("jump_lead_adjustment", 0.f);
-        g_brain.resetAttempt();
+
+        ai_level_completer::g_brain.load();
         m_fields->deathRecorded = false;
-        log::info("AI Level Completer loaded offline. Saved deaths: {}", g_brain.deaths);
+        log::info(
+            "AI Level Completer loaded offline. Saved deaths: {}",
+            ai_level_completer::g_brain.deaths
+        );
         return true;
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
+
         using namespace ai_level_completer;
-        if (!g_brain.enabled || !m_player1 || m_player1->m_isDead) return;
-
         auto* player = m_player1;
-        const float x = player->getPositionX();
-        if (g_brain.lastPlayerX > 0.f && dt > 0.f) {
-            const float speed = (x - g_brain.lastPlayerX) / dt;
-            if (speed > 0.f && speed < 2500.f) {
-                g_brain.estimatedSpeed = g_brain.estimatedSpeed == 0.f
-                    ? speed : g_brain.estimatedSpeed * 0.8f + speed * 0.2f;
-            }
-        }
-        g_brain.lastPlayerX = x;
+        if (!player) return;
 
-        // First controller milestone: ground-based cube/robot spike jumps.
-        // Other modes are deliberately left untouched until separately tested.
-        if (player->m_isShip || player->m_isBird || player->m_isBall ||
-            player->m_isDart || !player->m_isOnGround) {
-            if (g_brain.holdingJump) {
+        if (m_fields->deathRecorded && !player->m_isDead) {
+            m_fields->deathRecorded = false;
+        }
+
+        if (!g_brain.enabled || player->m_isDead || !isSupportedMode(player)) {
+            if (g_brain.jumpPressedThisFrame) {
                 player->releaseButton(PlayerButton::Jump);
-                g_brain.holdingJump = false;
+                g_brain.jumpPressedThisFrame = false;
             }
             return;
         }
 
-        auto* spike = nextSpike(this, x);
-        if (!spike) {
-            if (g_brain.holdingJump) {
-                player->releaseButton(PlayerButton::Jump);
-                g_brain.holdingJump = false;
-            }
-            return;
-        }
-
-        const float distance = spike->getPositionX() - x;
-        if (!g_brain.holdingJump && distance <= g_brain.jumpLead() && distance >= 0.f) {
-            player->pushButton(PlayerButton::Jump);
-            g_brain.holdingJump = true;
-            g_brain.jumpReleaseAtX = x + 1.5f;
-        } else if (g_brain.holdingJump && x >= g_brain.jumpReleaseAtX) {
+        // Keep the jump to a one-frame tap. The decision core latches the
+        // approaching hazard so it cannot repeatedly press during the same jump.
+        if (g_brain.jumpPressedThisFrame) {
             player->releaseButton(PlayerButton::Jump);
-            g_brain.holdingJump = false;
+            g_brain.jumpPressedThisFrame = false;
+        }
+
+        auto* spike = nextSpike(this, player->getPositionX());
+        ailc::Observation observation;
+        observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
+        observation.hazard = spike ? ailc::Hazard::Spike : ailc::Hazard::None;
+        observation.hazardDistance = spike
+            ? spike->getPositionX() - player->getPositionX()
+            : 10000.f;
+        observation.horizontalSpeed = player->m_playerSpeed;
+        observation.playerY = player->getPositionY();
+        observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
+        observation.grounded = player->m_isOnGround;
+        observation.alive = !player->m_isDead;
+
+        const auto action = g_brain.agent.decide(observation);
+        if (action.button == ailc::Button::Jump) {
+            player->pushButton(PlayerButton::Jump);
+            g_brain.jumpPressedThisFrame = true;
         }
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
-        PlayLayer::destroyPlayer(player, object);
-        if (player && player->m_isDead && !m_fields->deathRecorded) {
+        using namespace ai_level_completer;
+        if (player && player == m_player1 && !m_fields->deathRecorded) {
             m_fields->deathRecorded = true;
-            ai_level_completer::observeDeath();
+            g_brain.recordDeath(player, object);
         }
+        PlayLayer::destroyPlayer(player, object);
     }
 };
