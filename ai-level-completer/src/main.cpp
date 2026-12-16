@@ -46,6 +46,7 @@ namespace ai_level_completer {
             Mod::get()->setSavedValue<int>("learned_deaths", deaths);
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
+            agent.resetEpisode();
         }
     };
 
