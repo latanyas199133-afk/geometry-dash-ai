@@ -13,6 +13,8 @@ namespace ai_level_completer {
         bool jumpButtonHeld = false;
         int deaths = 0;
         float learnedJumpFlightTime = 0.42f;
+        float learnedJumpApex = 48.f;
+
         bool cubeJumpPending = false;
         bool measuringCubeJump = false;
         float cubeJumpElapsed = 0.f;
@@ -20,6 +22,7 @@ namespace ai_level_completer {
         int cubeJumpPendingFrames = 0;
         bool cubeJumpPendingHeld = false;
         float cubeJumpStartY = 0.f;
+        float cubeJumpMaxY = 0.f;
 
         void load() {
             ailc::LearnedTiming timing;
@@ -30,6 +33,9 @@ namespace ai_level_completer {
             deaths = static_cast<int>(timing.deaths);
             learnedJumpFlightTime = std::clamp(
                 Mod::get()->getSavedValue<float>("cube_jump_flight_time", 0.42f), 0.20f, 0.80f
+            );
+            learnedJumpApex = std::clamp(
+                Mod::get()->getSavedValue<float>("cube_jump_apex", 48.f), 12.f, 160.f
             );
             cubeJumpPending = false;
             measuringCubeJump = false;
@@ -93,6 +99,7 @@ namespace ai_level_completer {
                         cubeJumpElapsed = safeDt;
                         cubeJumpStartX = playerX;
                         cubeJumpStartY = playerY;
+                        cubeJumpMaxY = playerY;
                     }
                     cubeJumpPendingHeld = false;
                     cubeJumpPendingFrames = 0;
@@ -107,6 +114,7 @@ namespace ai_level_completer {
             // Count the final airborne-to-grounded interval as well; dt is
             // the elapsed time since the previous observation.
             cubeJumpElapsed += safeDt;
+            cubeJumpMaxY = std::max(cubeJumpMaxY, playerY);
             if (!grounded) return;
             const float horizontalTravel = playerX - cubeJumpStartX;
             if (ailc::isUsableCubeJumpSample(
@@ -115,6 +123,11 @@ namespace ai_level_completer {
                     learnedJumpFlightTime * 0.8f + cubeJumpElapsed * 0.2f, 0.20f, 0.80f
                 );
                 Mod::get()->setSavedValue<float>("cube_jump_flight_time", learnedJumpFlightTime);
+                const float measuredApex = cubeJumpMaxY - cubeJumpStartY;
+                if (measuredApex >= 12.f && measuredApex <= 160.f) {
+                    learnedJumpApex = std::clamp(learnedJumpApex * 0.8f + measuredApex * 0.2f, 12.f, 160.f);
+                    Mod::get()->setSavedValue<float>("cube_jump_apex", learnedJumpApex);
+                }
             }
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -316,6 +329,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformWorldY = platform.topY;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.jumpFlightTime = player->m_isRobot ? 0.42f : g_brain.learnedJumpFlightTime;
+        observation.jumpApex = player->m_isRobot ? 48.f : g_brain.learnedJumpApex;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
         observation.grounded = player->m_isOnGround;
