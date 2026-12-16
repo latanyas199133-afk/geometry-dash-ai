@@ -61,12 +61,12 @@ namespace ai_level_completer {
         bool valid = false;
     };
 
-    // Find the next ordinary solid block as a landing surface. This is kept
-    // separate from lethal hazards: a platform is something to land ON, not
-    // something the agent should automatically jump over.
+    // Find a promising ordinary solid landing surface. This is separate
+    // from lethal hazards: platforms can be jumped onto, crossed, or dropped to.
     static PlatformTarget nextPlatform(PlayLayer* layer, float playerRightX, float playerBottomY) {
-        PlatformTarget nearest;
-        if (!layer || !layer->m_objects) return nearest;
+        PlatformTarget best;
+        float bestScore = 100000.f;
+        if (!layer || !layer->m_objects) return best;
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
@@ -74,22 +74,26 @@ namespace ai_level_completer {
             const auto rect = object->getObjectRect();
             const float dx = ailc::approachDistance(playerRightX, rect.origin.x);
             const float top = rect.origin.y + rect.size.height;
-            // Include nearby lower surfaces as drop/landing candidates too.
-            // The decision core deliberately does not jump toward these: it
-            // allows a natural fall when the route descends.
             const float heightDelta = top - playerBottomY;
             const bool reachableHeight = heightDelta >= -120.f && heightDelta <= 64.f;
             const bool requiresRoute = heightDelta < -8.f ||
                 dx > 8.f || heightDelta > 8.f;
             if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresRoute) continue;
-            if (dx < nearest.distance) {
-                nearest.distance = dx;
-                nearest.topY = top;
-                nearest.width = rect.size.width;
-                nearest.valid = true;
+
+            // Prefer close, broad, modest-height-change surfaces over a
+            // narrow or dramatically lower candidate. This is a deterministic
+            // safety heuristic, not a full jump-arc/collision simulation.
+            const float widthBonus = std::min(80.f, std::max(0.f, rect.size.width)) * 0.15f;
+            const float score = dx + std::abs(heightDelta) * 0.5f - widthBonus;
+            if (score < bestScore) {
+                bestScore = score;
+                best.distance = dx;
+                best.topY = top;
+                best.width = rect.size.width;
+                best.valid = true;
             }
         }
-        return nearest;
+        return best;
     }
 
     static HazardTarget nextHazard(PlayLayer* layer, float playerX) {
