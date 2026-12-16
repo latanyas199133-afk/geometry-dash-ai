@@ -116,10 +116,11 @@ private:
         // Platforming is planned separately from hazard avoidance. A higher
         // block is a landing target: jump toward its top, rather than treating
         // every ordinary block as a wall to hop over.
-        const bool stepUp = o.platformValid && o.platformHeightDelta > 8.f &&
+        const bool platformJump = o.platformValid &&
+            (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             o.platformDistance >= 0.f &&
             o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
-        if (stepUp && o.grounded && !m_jumpLatched) {
+        if (platformJump && o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
             return {Button::Jump, false};
         }
