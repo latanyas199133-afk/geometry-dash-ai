@@ -17,6 +17,16 @@ int main() {
     assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
     assert(platformRouteScore(40.f, 0.f, 40.f) < platformRouteScore(40.f, -80.f, 40.f));
 
+    // Known lethal object catalogue: alternate spikes, saws and animated hazards.
+    assert(classifyHazardObjectId(8) == Hazard::Spike);
+    assert(classifyHazardObjectId(103) == Hazard::Spike);
+    assert(classifyHazardObjectId(88) == Hazard::Saw);
+    assert(classifyHazardObjectId(98) == Hazard::Saw);
+    assert(classifyHazardObjectId(918) == Hazard::Animated);
+    assert(classifyHazardObjectId(1327) == Hazard::Animated);
+    assert(classifyHazardObjectId(1) == Hazard::None);
+    assert(classifyHazardObjectId(999999) == Hazard::None);
+
     // Standard level blocks and invisible blocks both use the block policy.
     assert(classifyGroundHazard(true, false, false, false) == Hazard::Spike);
     assert(classifyGroundHazard(false, true, false, false) == Hazard::Slope);
@@ -174,6 +184,14 @@ int main() {
     o.hazard = classifyGroundHazard(false, false, true, false);
     assert(invisibleBlockAgent.decide(o).button == Button::Jump);
     o.hazard = Hazard::Spike;
+
+    Agent sawAgent;
+    o.hazard = Hazard::Saw;
+    o.hazardDistance = 40.f;
+    assert(sawAgent.decide(o).button == Button::Jump);
+    Agent animatedHazardAgent;
+    o.hazard = Hazard::Animated;
+    assert(animatedHazardAgent.decide(o).button == Button::Jump);
 
     Agent safeCube;
     o.hazardDistance = 120.f;
