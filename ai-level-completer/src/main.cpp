@@ -74,11 +74,13 @@ namespace ai_level_completer {
             const auto rect = object->getObjectRect();
             const float dx = ailc::approachDistance(playerRightX, rect.origin.x);
             const float top = rect.origin.y + rect.size.height;
-            // Ignore platforms clearly below the player's current level; they
-            // are not a step-up target. Keep the nearest viable top surface.
+            // Include nearby lower surfaces as drop/landing candidates too.
+            // The decision core deliberately does not jump toward these: it
+            // allows a natural fall when the route descends.
             const float heightDelta = top - playerBottomY;
-            const bool reachableHeight = heightDelta >= -28.f && heightDelta <= 64.f;
-            const bool requiresJump = dx > 8.f || heightDelta > 8.f;
+            const bool reachableHeight = heightDelta >= -120.f && heightDelta <= 64.f;
+            const bool requiresJump = heightDelta >= -8.f &&
+                (dx > 8.f || heightDelta > 8.f);
             if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresJump) continue;
             if (dx < nearest.distance) {
                 nearest.distance = dx;
