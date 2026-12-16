@@ -316,6 +316,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.nextHazardDistance = target.nextDistance;
         observation.hazardGeometryValid = target.object != nullptr;
+        observation.hazardIdentity = reinterpret_cast<std::uintptr_t>(target.object);
         observation.hazardWorldX = target.worldX;
         observation.hazardBottomDelta = target.bottomDelta;
         observation.hazardTopDelta = target.topDelta;
