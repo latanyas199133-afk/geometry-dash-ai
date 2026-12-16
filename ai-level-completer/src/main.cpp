@@ -18,6 +18,8 @@ namespace ai_level_completer {
         float cubeJumpElapsed = 0.f;
         float cubeJumpStartX = 0.f;
         int cubeJumpPendingFrames = 0;
+        bool cubeJumpPendingHeld = false;
+        float cubeJumpStartY = 0.f;
 
         void load() {
             ailc::LearnedTiming timing;
@@ -33,6 +35,8 @@ namespace ai_level_completer {
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
             cubeJumpPendingFrames = 0;
+            cubeJumpPendingHeld = false;
+            cubeJumpStartY = 0.f;
             agent = ailc::Agent(timing);
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
@@ -43,6 +47,7 @@ namespace ai_level_completer {
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
             cubeJumpPendingFrames = 0;
+            cubeJumpPendingHeld = false;
             ++deaths;
 
             // Death totals are always retained. Timing adaptation is optional.
@@ -71,22 +76,29 @@ namespace ai_level_completer {
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
             cubeJumpPendingFrames = 0;
+            cubeJumpPendingHeld = false;
         }
 
         // Learn Cube airtime only from completed, non-death landings. This
         // replaces the fixed flight-time guess gradually rather than treating
         // one unusual jump as authoritative.
-        void observeCubeJump(bool grounded, float playerX, float dt) {
+        void observeCubeJump(bool grounded, float playerX, float playerY, float dt) {
             const float safeDt = std::clamp(dt, 0.f, 0.10f);
             if (cubeJumpPending) {
                 if (!grounded) {
                     cubeJumpPending = false;
-                    measuringCubeJump = true;
-                    cubeJumpElapsed = 0.f;
-                    cubeJumpStartX = playerX;
+                    if (!cubeJumpPendingHeld) {
+                        measuringCubeJump = true;
+                        cubeJumpElapsed = 0.f;
+                        cubeJumpStartX = playerX;
+                        cubeJumpStartY = playerY;
+                    }
+                    cubeJumpPendingHeld = false;
+                    cubeJumpPendingFrames = 0;
                 } else if (++cubeJumpPendingFrames > 12) {
                     cubeJumpPending = false;
                     cubeJumpPendingFrames = 0;
+                    cubeJumpPendingHeld = false;
                 }
                 return;
             }
@@ -96,8 +108,8 @@ namespace ai_level_completer {
                 return;
             }
             const float horizontalTravel = playerX - cubeJumpStartX;
-            if (cubeJumpElapsed >= 0.20f && cubeJumpElapsed <= 0.80f &&
-                horizontalTravel >= 40.f && horizontalTravel <= 240.f) {
+            if (ailc::isUsableCubeJumpSample(
+                    cubeJumpElapsed, horizontalTravel, playerY - cubeJumpStartY, false)) {
                 learnedJumpFlightTime = std::clamp(
                     learnedJumpFlightTime * 0.8f + cubeJumpElapsed * 0.2f, 0.20f, 0.80f
                 );
@@ -278,7 +290,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
 
         const auto playerRect = player->getObjectRect();
         if (!player->m_isRobot) {
-            g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), dt);
+            g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), player->getPositionY(), dt);
         }
         const float playerBottomY = playerRect.origin.y;
         const float playerFrontX = playerRect.origin.x + playerRect.size.width;
@@ -322,6 +334,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
             !g_brain.measuringCubeJump && !g_brain.cubeJumpPending) {
             g_brain.cubeJumpPending = true;
             g_brain.cubeJumpPendingFrames = 0;
+            g_brain.cubeJumpPendingHeld = action.hold;
         }
     }
 
