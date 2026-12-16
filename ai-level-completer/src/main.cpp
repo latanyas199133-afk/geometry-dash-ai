@@ -349,8 +349,7 @@ namespace ai_level_completer {
 
             for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
                 auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
-                if (!object || !ailc::isVerticalCorridorObstacle(
-                        object->m_objectID, object->m_slopeIsHazard, object->m_isInvisibleBlock) ||
+                if (!object || !ailc::isVerticalCorridorBoundary(object->m_objectID) ||
                     object->m_isNoTouch || object->m_isPassable ||
                     object->m_isDecoration || object->m_isDecoration2)
                     continue;
@@ -369,6 +368,36 @@ namespace ai_level_completer {
 
             if (floorTop <= -99999.f || ceilingBottom >= 99999.f ||
                 ceilingBottom <= floorTop) return result;
+
+            // A lethal hitbox is not a corridor wall. If its collision box,
+            // expanded by the player's half-height and a small margin, enters
+            // this opening at the sampled X, the lane is ambiguous and we
+            // fail closed instead of steering toward the hazard's edge.
+            const float playerHalfHeight = std::max(0.f, playerHeight) * 0.5f;
+            const float hazardMargin = playerHalfHeight + 8.f;
+            for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+                auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+                if (!object || object->m_isNoTouch || object->m_isPassable ||
+                    object->m_isDecoration || object->m_isDecoration2)
+                    continue;
+                auto kind = ailc::classifyHazardObjectId(object->m_objectID);
+                if (kind == ailc::Hazard::None && object->m_slopeIsHazard)
+                    kind = ailc::Hazard::Slope;
+                if (kind == ailc::Hazard::None && object->m_isInvisibleBlock)
+                    kind = ailc::Hazard::Block;
+                if (kind == ailc::Hazard::None) continue;
+
+                const auto hazardRect = object->getObjectRect();
+                const float hazardLeft = hazardRect.origin.x - 8.f;
+                const float hazardRight = hazardRect.origin.x + hazardRect.size.width + 8.f;
+                if (sampleX < hazardLeft || sampleX > hazardRight) continue;
+                const float expandedBottom = hazardRect.origin.y - hazardMargin;
+                const float expandedTop = hazardRect.origin.y +
+                    hazardRect.size.height + hazardMargin;
+                if (expandedBottom < ceilingBottom && expandedTop > floorTop)
+                    return result;
+            }
+
             tightestFloor = std::max(tightestFloor, floorTop);
             tightestCeiling = std::min(tightestCeiling, ceilingBottom);
         }
