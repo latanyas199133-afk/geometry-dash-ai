@@ -3,6 +3,8 @@
 
 int main() {
     using namespace ailc;
+
+    // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     Observation o;
     o.mode = Mode::Cube;
@@ -15,16 +17,52 @@ int main() {
     o.hazardDistance = 120.f;
     assert(safeCube.decide(o).button == Button::None);
 
+    // The same hazard must not trigger repeated jumps while the player is airborne.
+    Agent latchedCube;
+    o.hazardDistance = 40.f;
+    assert(latchedCube.decide(o).button == Button::Jump);
+    o.grounded = false;
+    assert(latchedCube.decide(o).button == Button::None);
+    o.hazardDistance = -20.f; // passed the hazard: clear the latch
+    assert(latchedCube.decide(o).button == Button::None);
+    o.hazardDistance = 40.f;
+    o.grounded = true;
+    assert(latchedCube.decide(o).button == Button::Jump);
+
+    // No jump should be issued while airborne or for an unsupported hazard.
+    Agent conservativeCube;
+    o = {};
+    o.mode = Mode::Cube;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 35.f;
+    o.grounded = false;
+    assert(conservativeCube.decide(o).button == Button::None);
+    o.grounded = true;
+    o.hazard = Hazard::Unknown;
+    assert(conservativeCube.decide(o).button == Button::None);
+
+    // Learning is bounded and records the direction of the timing adjustment.
     Agent learning;
     auto before = learning.timing().lead();
     learning.learnLateDeath();
     assert(learning.timing().lead() > before);
     assert(learning.timing().deaths == 1);
+    for (int i = 0; i < 100; ++i) learning.learnLateDeath();
+    assert(learning.timing().lead() <= 90.f);
+    for (int i = 0; i < 200; ++i) learning.learnEarlyDeath();
+    assert(learning.timing().lead() >= 24.f);
 
+    // Dead players must never receive input.
     Agent dead;
+    o = {};
     o.alive = false;
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 20.f;
     assert(dead.decide(o).button == Button::None);
 
+    // Preliminary ship corridor policy requests hold when below the safe band.
     Agent ship;
     o = {};
     o.mode = Mode::Ship;
@@ -35,7 +73,9 @@ int main() {
     o.horizontalSpeed = 300.f;
     o.hazardDistance = 40.f;
     assert(ship.decide(o).hold);
+    assert(ship.decide(o).button == Button::Jump);
 
+    // UFO taps only when outside the safe band and near the boundary.
     Agent ufo;
     o.mode = Mode::Ufo;
     o.playerY = 0.f;
@@ -44,4 +84,6 @@ int main() {
     o.verticalVelocity = -10.f;
     o.hazardDistance = 30.f;
     assert(ufo.decide(o).button == Button::Jump);
+    o.playerY = 50.f;
+    assert(ufo.decide(o).button == Button::None);
 }
