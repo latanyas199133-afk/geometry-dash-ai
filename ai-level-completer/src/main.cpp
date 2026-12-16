@@ -12,6 +12,8 @@ namespace ai_level_completer {
         ailc::Agent agent;
         bool jumpPressedThisFrame = false;
         bool jumpButtonHeld = false;
+        // 0=idle, 1=release completed/press next update, 2=release next update.
+        int orbTapPhase = 0;
         int deaths = 0;
         float learnedJumpFlightTime = 0.42f;
         float learnedJumpApex = 48.f;
@@ -47,6 +49,7 @@ namespace ai_level_completer {
             agent = ailc::Agent(timing);
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
+            orbTapPhase = 0;
         }
 
         void recordDeath(PlayerObject* player, GameObject* collision) {
@@ -75,6 +78,7 @@ namespace ai_level_completer {
             Mod::get()->setSavedValue<int>("learned_deaths", deaths);
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
+            orbTapPhase = 0;
             agent.resetEpisode();
         }
 
@@ -146,6 +150,18 @@ namespace ai_level_completer {
         float topDelta = 0.f;
         float worldX = 0.f;
     };
+
+    static GameObject* nextTouchingOrb(PlayLayer* layer, const CCRect& playerRect) {
+        if (!layer || !layer->m_objects) return nullptr;
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || !ailc::isSupportedOrbObjectId(object->m_objectID) ||
+                object->m_isNoTouch || object->m_isDecoration || object->m_isDecoration2)
+                continue;
+            if (playerRect.intersectsRect(object->getObjectRect())) return object;
+        }
+        return nullptr;
+    }
 
     struct PlatformTarget {
         float distance = 100000.f;
@@ -522,6 +538,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
                 g_brain.jumpButtonHeld = false;
             }
             g_brain.jumpPressedThisFrame = false;
+            g_brain.orbTapPhase = 0;
             return;
         }
 
@@ -576,10 +593,31 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
         observation.grounded = player->m_isOnGround;
         observation.alive = !player->m_isDead;
+        auto* touchingOrb = nextTouchingOrb(this, playerRect);
+        observation.orbTouching = touchingOrb != nullptr;
+        observation.orbIdentity = reinterpret_cast<std::uintptr_t>(touchingOrb);
 
         const auto action = g_brain.agent.decide(observation);
-        const bool wantsJump = action.button == ailc::Button::Jump;
-        if (wantsJump && !g_brain.jumpButtonHeld) {
+        bool wantsJump = action.button == ailc::Button::Jump;
+        bool orbTapActive = g_brain.orbTapPhase != 0 || action.tap;
+        if (g_brain.orbTapPhase == 1) {
+            player->pushButton(PlayerButton::Jump);
+            g_brain.jumpButtonHeld = true;
+            g_brain.orbTapPhase = 2;
+            wantsJump = true;
+        } else if (g_brain.orbTapPhase == 2) {
+            player->releaseButton(PlayerButton::Jump);
+            g_brain.jumpButtonHeld = false;
+            g_brain.orbTapPhase = 0;
+            wantsJump = false;
+        } else if (action.tap) {
+            // Force a release update before the press so this remains a fresh
+            // edge even if Robot/Cube control was holding Jump beforehand.
+            player->releaseButton(PlayerButton::Jump);
+            g_brain.jumpButtonHeld = false;
+            g_brain.orbTapPhase = 1;
+            wantsJump = false;
+        } else if (wantsJump && !g_brain.jumpButtonHeld) {
             player->pushButton(PlayerButton::Jump);
             g_brain.jumpButtonHeld = true;
         } else if (!wantsJump && g_brain.jumpButtonHeld) {
@@ -587,7 +625,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
             g_brain.jumpButtonHeld = false;
         }
         g_brain.jumpPressedThisFrame = wantsJump;
-        if (!player->m_isRobot && !player->m_isBall && wantsJump && player->m_isOnGround &&
+        if (!orbTapActive && !player->m_isRobot && !player->m_isBall && wantsJump && player->m_isOnGround &&
             !g_brain.measuringCubeJump && !g_brain.cubeJumpPending) {
             g_brain.cubeJumpPending = true;
             g_brain.cubeJumpPendingFrames = 0;
