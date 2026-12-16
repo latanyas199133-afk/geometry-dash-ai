@@ -83,8 +83,7 @@ namespace ai_level_completer {
             // Prefer close, broad, modest-height-change surfaces over a
             // narrow or dramatically lower candidate. This is a deterministic
             // safety heuristic, not a full jump-arc/collision simulation.
-            const float widthBonus = std::min(80.f, std::max(0.f, rect.size.width)) * 0.15f;
-            const float score = dx + std::abs(heightDelta) * 0.5f - widthBonus;
+            const float score = ailc::platformRouteScore(dx, heightDelta, rect.size.width);
             if (score < bestScore) {
                 bestScore = score;
                 best.distance = dx;
