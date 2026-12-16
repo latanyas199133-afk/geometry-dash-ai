@@ -66,7 +66,7 @@ namespace ai_level_completer {
                 object->m_isDecoration || object->m_isDecoration2) continue;
 
             const auto rect = object->getObjectRect();
-            const float dx = rect.origin.x + rect.size.width - playerX;
+            const float dx = ailc::leadingEdgeDistance(playerX, rect.origin.x, rect.size.width);
             if (dx < -12.f || dx > 220.f) continue;
             if (dx < nearest.distance) {
                 nearest.distance = dx;
