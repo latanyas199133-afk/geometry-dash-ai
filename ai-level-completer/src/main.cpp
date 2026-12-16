@@ -55,6 +55,7 @@ namespace ai_level_completer {
         GameObject* object = nullptr;
         ailc::Hazard kind = ailc::Hazard::None;
         float distance = 100000.f;
+        float nextDistance = 100000.f;
     };
 
     struct PlatformTarget {
@@ -124,9 +125,12 @@ namespace ai_level_completer {
             const float dx = ailc::approachDistance(playerX, rect.origin.x);
             if (dx < -12.f || dx > 220.f) continue;
             if (dx < nearest.distance) {
+                nearest.nextDistance = nearest.distance;
                 nearest.distance = dx;
                 nearest.object = object;
                 nearest.kind = kind;
+            } else if (dx < nearest.nextDistance) {
+                nearest.nextDistance = dx;
             }
         }
         return nearest;
@@ -183,6 +187,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
         observation.hazard = target.kind;
         observation.hazardDistance = target.object ? target.distance : 10000.f;
+        observation.nextHazardDistance = target.nextDistance;
         const auto playerRect = player->getObjectRect();
         const float playerBottomY = playerRect.origin.y;
         const auto platform = nextPlatform(
