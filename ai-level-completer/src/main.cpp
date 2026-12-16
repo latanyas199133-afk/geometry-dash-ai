@@ -463,6 +463,7 @@ namespace ai_level_completer {
 class $modify(AILCPlayLayer, PlayLayer) {
     struct Fields {
         bool deathRecorded = false;
+        bool autoLevel = false;
     };
 
     bool init(GJGameLevel* level, bool p1, bool p2) {
@@ -470,6 +471,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
 
         ai_level_completer::g_brain.load();
         m_fields->deathRecorded = false;
+        m_fields->autoLevel = level && level->m_autoLevel;
         log::info(
             "AI Level Completer loaded offline. Saved deaths: {}",
             ai_level_completer::g_brain.deaths
@@ -489,7 +491,8 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
 
         const bool autoPlay = Mod::get()->getSettingValue<bool>("auto-play");
-        if (!autoPlay || player->m_isDead || !isSupportedMode(player)) {
+        if (!ailc::shouldRunAgent(m_fields->autoLevel, autoPlay) ||
+            player->m_isDead || !isSupportedMode(player)) {
             g_brain.cancelCubeJumpMeasurement();
             if (g_brain.jumpButtonHeld) {
                 player->releaseButton(PlayerButton::Jump);
