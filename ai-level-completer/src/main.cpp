@@ -54,6 +54,39 @@ namespace ai_level_completer {
         float distance = 100000.f;
     };
 
+    struct PlatformTarget {
+        float distance = 100000.f;
+        float topY = 0.f;
+        float width = 0.f;
+        bool valid = false;
+    };
+
+    // Find the next ordinary solid block as a landing surface. This is kept
+    // separate from lethal hazards: a platform is something to land ON, not
+    // something the agent should automatically jump over.
+    static PlatformTarget nextPlatform(PlayLayer* layer, float playerX, float playerY) {
+        PlatformTarget nearest;
+        if (!layer || !layer->m_objects) return nearest;
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
+                object->m_isPassable || object->m_isDecoration || object->m_isDecoration2) continue;
+            const auto rect = object->getObjectRect();
+            const float dx = ailc::approachDistance(playerX, rect.origin.x);
+            const float top = rect.origin.y + rect.size.height;
+            // Ignore platforms clearly below the player's current level; they
+            // are not a step-up target. Keep the nearest viable top surface.
+            if (dx < -12.f || dx > 220.f || top <= playerY + 8.f) continue;
+            if (dx < nearest.distance) {
+                nearest.distance = dx;
+                nearest.topY = top;
+                nearest.width = rect.size.width;
+                nearest.valid = true;
+            }
+        }
+        return nearest;
+    }
+
     static HazardTarget nextHazard(PlayLayer* layer, float playerX) {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
@@ -68,7 +101,7 @@ namespace ai_level_completer {
                 object->m_objectID == 8,
                 object->m_slopeIsHazard,
                 object->m_isInvisibleBlock,
-                object->m_objectID == 1
+                false
             );
             if (kind == ailc::Hazard::None) continue;
             if (object->m_isNoTouch || object->m_isPassable ||
@@ -145,6 +178,11 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
         observation.hazard = target.kind;
         observation.hazardDistance = target.object ? target.distance : 10000.f;
+        const auto platform = nextPlatform(this, player->getPositionX(), player->getPositionY());
+        observation.platformValid = platform.valid;
+        observation.platformDistance = platform.distance;
+        observation.platformHeightDelta = platform.topY - player->getPositionY();
+        observation.platformWidth = platform.width;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
