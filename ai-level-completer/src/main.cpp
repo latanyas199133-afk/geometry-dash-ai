@@ -302,7 +302,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformWorldX = platform.worldX;
         observation.platformWorldY = platform.topY;
         observation.horizontalSpeed = player->m_playerSpeed;
-        observation.jumpFlightTime = g_brain.learnedJumpFlightTime;
+        observation.jumpFlightTime = player->m_isRobot ? 0.42f : g_brain.learnedJumpFlightTime;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
         observation.grounded = player->m_isOnGround;
