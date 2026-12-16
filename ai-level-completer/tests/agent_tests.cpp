@@ -99,6 +99,20 @@ int main() {
     o.platformDistance = 35.f;
     assert(levelPlatformAgent.decide(o).button == Button::Jump);
 
+    // A distinct next platform must re-arm even if the previous target never
+    // produced an empty/invalid observation between the two targets.
+    Agent rapidPlatforms;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 35.f;
+    o.platformHeightDelta = 0.f;
+    o.platformWorldX = 100.f;
+    assert(rapidPlatforms.decide(o).button == Button::Jump);
+    o.platformWorldX = 180.f;
+    assert(rapidPlatforms.decide(o).button == Button::Jump);
+
     // Jump across a gap to a lower platform when the drop is reachable.
     Agent lowerGapAgent;
     o.platformHeightDelta = -60.f;
