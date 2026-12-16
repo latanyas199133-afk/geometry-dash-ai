@@ -315,6 +315,23 @@ namespace ai_level_completer {
         return best;
     }
 
+    static float nextJumpPadDistance(PlayLayer* layer, float playerX) {
+        if (!layer || !layer->m_objects) return 10000.f;
+        float nearest = 10000.f;
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || object->m_isNoTouch || object->m_isPassable ||
+                object->m_isDecoration || object->m_isDecoration2) continue;
+            // Yellow, blue-gravity, pink, and red automatic pads.
+            const int id = object->m_objectID;
+            if (id != 35 && id != 67 && id != 140 && id != 1332) continue;
+            const auto rect = object->getObjectRect();
+            const float distance = ailc::approachDistance(playerX, rect.origin.x);
+            if (distance >= 0.f && distance < nearest) nearest = distance;
+        }
+        return nearest;
+    }
+
     static HazardTarget nextHazard(PlayLayer* layer, float playerX, float playerBottomY) {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
@@ -534,6 +551,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformWidth = platform.width;
         observation.platformWorldX = platform.worldX;
         observation.platformWorldY = platform.topY;
+        observation.jumpPadDistance = nextJumpPadDistance(this, playerFrontX);
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.jumpFlightTime = player->m_isRobot ? 0.42f : g_brain.learnedJumpFlightTime;
         observation.jumpApex = player->m_isRobot ? 48.f : g_brain.learnedJumpApex;
