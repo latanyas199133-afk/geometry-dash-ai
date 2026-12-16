@@ -35,6 +35,25 @@ int main() {
     assert(classifyGroundHazard(false, false, false, false) == Hazard::None);
     assert(classifyGroundHazard(true, true, true, true) == Hazard::Spike);
 
+    // Vertical geometry prevents a distant upper/lower hazard from triggering
+    // a ground jump, while hazards intersecting the broad route band remain active.
+    Agent verticalHazardAgent;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 180.f;
+    o.hazardTopDelta = 220.f;
+    assert(verticalHazardAgent.decide(o).button == Button::None);
+    o.hazardBottomDelta = -140.f;
+    o.hazardTopDelta = -100.f;
+    assert(verticalHazardAgent.decide(o).button == Button::None);
+    o.hazardBottomDelta = -4.f;
+    o.hazardTopDelta = 24.f;
+    assert(verticalHazardAgent.decide(o).button == Button::Jump);
+
     // Faster movement receives a wider reaction window than the base lead.
     LearnedTiming reactionTiming;
     assert(reactionTiming.leadForSpeed(0.f) == 60.f);
