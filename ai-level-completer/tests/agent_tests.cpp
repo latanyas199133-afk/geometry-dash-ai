@@ -78,6 +78,12 @@ int main() {
     assert(classifyHazardObjectId(1701) == Hazard::Spike);
     assert(classifyHazardObjectId(1702) == Hazard::Spike);
     assert(classifyHazardObjectId(1703) == Hazard::Spike);
+    assert(classifyHazardObjectId(363) == Hazard::Slope);
+    assert(classifyHazardObjectId(364) == Hazard::Slope);
+    assert(classifyHazardObjectId(365) == Hazard::Spike);
+    assert(classifyHazardObjectId(366) == Hazard::Slope);
+    assert(classifyHazardObjectId(367) == Hazard::Slope);
+    assert(classifyHazardObjectId(368) == Hazard::Spike);
     assert(classifyHazardObjectId(1705) == Hazard::Saw);
     assert(classifyHazardObjectId(1706) == Hazard::Saw);
     assert(classifyHazardObjectId(1707) == Hazard::Saw);
