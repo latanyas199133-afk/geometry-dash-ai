@@ -31,8 +31,8 @@ namespace ai_level_completer {
             // Death totals are always retained. Timing adaptation is optional.
             if (Mod::get()->getSettingValue<bool>("learn-from-deaths") &&
                 player && collision &&
-                (collision->m_objectID == 8 || collision->m_slopeIsHazard ||
-                    collision->m_isInvisibleBlock)) {
+                (ailc::classifyHazardObjectId(collision->m_objectID) != ailc::Hazard::None ||
+                    collision->m_slopeIsHazard || collision->m_isInvisibleBlock)) {
                 if (player->getPositionX() >= collision->getPositionX()) {
                     agent.learnLateDeath();
                 } else {
@@ -103,18 +103,17 @@ namespace ai_level_completer {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
 
-        // Detect standard spikes, hazardous slopes, invisible blocks, and the
-        // standard physical block (object ID 1) used in early main levels.
+        // Detect known lethal spike, pit, saw, animated-hazard, slope, and
+        // invisible-block IDs. Ordinary solid blocks remain platform targets.
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object) continue;
 
-            const auto kind = ailc::classifyGroundHazard(
-                object->m_objectID == 8,
-                object->m_slopeIsHazard,
-                object->m_isInvisibleBlock,
-                false
-            );
+            auto kind = ailc::classifyHazardObjectId(object->m_objectID);
+            if (kind == ailc::Hazard::None && object->m_slopeIsHazard)
+                kind = ailc::Hazard::Slope;
+            if (kind == ailc::Hazard::None && object->m_isInvisibleBlock)
+                kind = ailc::Hazard::Block;
             if (kind == ailc::Hazard::None) continue;
             if (object->m_isNoTouch || object->m_isPassable ||
                 object->m_isDecoration || object->m_isDecoration2) continue;
