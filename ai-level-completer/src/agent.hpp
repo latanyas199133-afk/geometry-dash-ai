@@ -192,7 +192,7 @@ inline Hazard classifyHazardObjectId(int id) {
         case 177: case 178: case 179: case 216: case 217: case 218:
         case 243: case 244: case 392: case 397: case 398: case 399:
         case 421: case 422: case 446: case 447: case 458: case 459:
-        case 144: case 145: case 205:
+        case 144: case 145: case 205: case 365: case 368:
         case 667: case 720:
         case 1701: case 1702: case 1703:
         case 1708: case 1709: case 1710:
