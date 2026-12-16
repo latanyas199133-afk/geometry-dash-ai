@@ -134,7 +134,9 @@ private:
         // Hold Cube jump only across one deliberately identified tight
         // obstacle pair. Release as soon as the follow-up hazard is cleared.
         if (o.mode == Mode::Cube && m_cubeChainActive) {
-            if (o.nextHazardDistance < -12.f) {
+            // Once the follow-up obstacle becomes the nearest hazard, its own
+            // distance is the one that must cross the player's trailing edge.
+            if (o.hazardDistance < -12.f) {
                 m_cubeChainActive = false;
                 return {};
             }
