@@ -22,6 +22,17 @@ int main() {
     assert(!isPlatformJumpTarget(-100.f, true, 45.f));
     assert(!isPlatformJumpTarget(0.f, false, 45.f));
 
+    // Filter unreachable candidates before scoring: a closer, taller block
+    // beyond the jump apex must not hide a farther reachable landing.
+    assert(!isReachablePlatformJumpTarget(
+        50.f, 60.f, 48.f, false, 0.f, 300.f, 0.42f, 48.f));
+    assert(isReachablePlatformJumpTarget(
+        70.f, 24.f, 48.f, false, 0.f, 300.f, 0.42f, 48.f));
+    assert(!isReachablePlatformJumpTarget(
+        70.f, 24.f, 48.f, false, 0.f, 300.f, 0.42f, 24.f));
+    assert(isReachablePlatformJumpTarget(
+        90.f, -60.f, 64.f, true, 45.f, 300.f, 0.42f, 48.f));
+
     // Route scoring prefers a wider landing at equal distance/height and
     // penalizes large vertical changes.
     assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
