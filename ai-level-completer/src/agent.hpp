@@ -30,18 +30,24 @@ struct Action {
     bool hold = false;
 };
 
-// Horizontal distance from the player's X coordinate to an obstacle's
-// right/leading edge. Kept engine-independent so collision timing is testable.
+// Distance from the player's X coordinate to the near face of an obstacle.
+// This is the correct approach distance for deciding when to take off.
+inline float approachDistance(float playerX, float rectLeft) {
+    return rectLeft - playerX;
+}
+
+// Retained for geometry tests and callers that need the far edge.
 inline float leadingEdgeDistance(float playerX, float rectLeft, float rectWidth) {
     return rectLeft + std::max(0.f, rectWidth) - playerX;
 }
 
-// Classify only object families explicitly exposed by the 2.2081 bindings.
-// Ordinary solid-block detection is intentionally not inferred from IDs.
-inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock) {
+// Standard block object ID 1 is the ordinary cube block used as a physical
+// obstacle in early official levels. Invisible blocks are separately flagged
+// by the 2.2081 GameObject binding.
+inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock, bool standardBlock) {
     if (spike) return Hazard::Spike;
     if (hazardousSlope) return Hazard::Slope;
-    if (invisibleBlock) return Hazard::Block;
+    if (invisibleBlock || standardBlock) return Hazard::Block;
     return Hazard::None;
 }
 
