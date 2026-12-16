@@ -113,6 +113,20 @@ int main() {
     o.platformWorldX = 180.f;
     assert(rapidPlatforms.decide(o).button == Button::Jump);
 
+    // Two vertically stacked landing targets can share the same X.
+    // A height change must still re-arm the next platform jump.
+    Agent stackedPlatforms;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 35.f;
+    o.platformWorldX = 100.f;
+    o.platformHeightDelta = 20.f;
+    assert(stackedPlatforms.decide(o).button == Button::Jump);
+    o.platformHeightDelta = 48.f;
+    assert(stackedPlatforms.decide(o).button == Button::Jump);
+
     // Jump across a gap to a lower platform when the drop is reachable.
     Agent lowerGapAgent;
     o.platformHeightDelta = -60.f;
