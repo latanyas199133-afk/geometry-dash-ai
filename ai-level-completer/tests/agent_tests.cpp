@@ -327,6 +327,7 @@ int main() {
     o.grounded = true;
     o.platformValid = true;
     o.platformDistance = 40.f;
+    o.platformWidth = 48.f;
     o.platformHeightDelta = 48.f;
     auto firstRobotJump = robotRetryAgent.decide(o);
     assert(firstRobotJump.button == Button::Jump && firstRobotJump.hold);
