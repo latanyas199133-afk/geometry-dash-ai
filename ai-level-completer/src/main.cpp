@@ -89,7 +89,8 @@ namespace ai_level_completer {
                     cubeJumpPending = false;
                     if (!cubeJumpPendingHeld) {
                         measuringCubeJump = true;
-                        cubeJumpElapsed = 0.f;
+                        // Count the interval that contains the takeoff transition.
+                        cubeJumpElapsed = safeDt;
                         cubeJumpStartX = playerX;
                         cubeJumpStartY = playerY;
                     }
@@ -103,10 +104,10 @@ namespace ai_level_completer {
                 return;
             }
             if (!measuringCubeJump) return;
-            if (!grounded) {
-                cubeJumpElapsed += safeDt;
-                return;
-            }
+            // Count the final airborne-to-grounded interval as well; dt is
+            // the elapsed time since the previous observation.
+            cubeJumpElapsed += safeDt;
+            if (!grounded) return;
             const float horizontalTravel = playerX - cubeJumpStartX;
             if (ailc::isUsableCubeJumpSample(
                     cubeJumpElapsed, horizontalTravel, playerY - cubeJumpStartY, false)) {
