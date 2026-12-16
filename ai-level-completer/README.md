@@ -29,3 +29,8 @@ geode build
 ```
 
 The current source has not been compiled against the Android Geode SDK or tested inside Geometry Dash. No installable `.geode` package has been produced yet. Do not treat this prototype as a release until that build and in-game verification are complete.
+
+
+## Automated Android build
+
+The repository includes a GitHub Actions workflow at `.github/workflows/android64.yml`. Pushes affecting this project trigger an Android 64-bit Geode build. When the build succeeds, GitHub Actions publishes an `AI-Level-Completer-Android64` artifact ZIP containing the installable `.geode` package. A source ZIP is not an installable mod.
