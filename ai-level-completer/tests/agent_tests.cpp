@@ -210,6 +210,16 @@ int main() {
     assert(!isUsableCubeJumpSample(0.42f, 30.f, 0.f, false));
     assert(!isUsableCubeJumpSample(0.42f, 250.f, 0.f, false));
 
+    // Two-step route scoring can prefer a slightly longer first landing
+    // when it provides a much better reachable continuation.
+    const float shortDeadEndRoute = platformRouteScoreWithLookahead(
+        50.f, 24.f, 48.f, false, 0.f);
+    const float longerConnectedRoute = platformRouteScoreWithLookahead(
+        80.f, 24.f, 48.f, true, 40.f);
+    assert(longerConnectedRoute < shortDeadEndRoute);
+    // A route without a successor remains eligible at its immediate score.
+    assert(std::abs(shortDeadEndRoute - platformRouteScore(50.f, 24.f, 48.f)) < 0.01f);
+
     // Route-envelope checks: the target must overlap the predicted landing
     // interval; being close is not enough if the platform is too short or far.
     assert(std::abs(estimatedJumpRange(300.f) - 126.f) < 0.01f);
