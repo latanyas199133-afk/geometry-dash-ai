@@ -4,17 +4,21 @@
 int main() {
     using namespace ailc;
 
-    // Collision-rectangle approach distance measures to the obstacle's edge.
+    // Approach distance measures to the obstacle's near face.
     assert(leadingEdgeDistance(100.f, 130.f, 24.f) == 54.f);
     assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
     assert(leadingEdgeDistance(100.f, 80.f, 20.f) == 0.f);
 
-    // The adapter's verified object-family mapping stays conservative.
-    assert(classifyGroundHazard(true, false, false) == Hazard::Spike);
-    assert(classifyGroundHazard(false, true, false) == Hazard::Slope);
-    assert(classifyGroundHazard(false, false, true) == Hazard::Block);
-    assert(classifyGroundHazard(false, false, false) == Hazard::None);
-    assert(classifyGroundHazard(true, true, true) == Hazard::Spike);
+    assert(approachDistance(100.f, 130.f) == 30.f);
+    assert(approachDistance(100.f, 80.f) == -20.f);
+
+    // Standard level blocks and invisible blocks both use the block policy.
+    assert(classifyGroundHazard(true, false, false, false) == Hazard::Spike);
+    assert(classifyGroundHazard(false, true, false, false) == Hazard::Slope);
+    assert(classifyGroundHazard(false, false, true, false) == Hazard::Block);
+    assert(classifyGroundHazard(false, false, false, true) == Hazard::Block);
+    assert(classifyGroundHazard(false, false, false, false) == Hazard::None);
+    assert(classifyGroundHazard(true, true, true, true) == Hazard::Spike);
 
     // Faster movement receives a wider reaction window than the base lead.
     LearnedTiming reactionTiming;
@@ -37,7 +41,7 @@ int main() {
     o.hazardDistance = 40.f;
     assert(slopeAgent.decide(o).button == Button::Jump);
     Agent invisibleBlockAgent;
-    o.hazard = classifyGroundHazard(false, false, true);
+    o.hazard = classifyGroundHazard(false, false, true, false);
     assert(invisibleBlockAgent.decide(o).button == Button::Jump);
     o.hazard = Hazard::Spike;
 
