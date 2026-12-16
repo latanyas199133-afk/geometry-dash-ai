@@ -463,6 +463,27 @@ int main() {
     o.hazardWorldX = 360.f;
     assert(normalGravityBall.decide(o).button == Button::Jump);
 
+    // Object identity distinguishes same-type hazards sharing the same X.
+    assert(sameBallHazardTarget(101, Hazard::Spike, 410.f, 101, Hazard::Spike, 410.f));
+    assert(!sameBallHazardTarget(102, Hazard::Spike, 410.f, 101, Hazard::Spike, 410.f));
+    assert(!sameBallHazardTarget(0, Hazard::Spike, 410.f, 101, Hazard::Spike, 410.f));
+    assert(sameBallHazardTarget(0, Hazard::Spike, 410.f, 0, Hazard::Spike, 410.f));
+
+    Agent sameXSameTypeDifferentObjectBall;
+    o = {};
+    o.mode = Mode::Ball;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 20.f;
+    o.hazardWorldX = 410.f;
+    o.hazardIdentity = 101;
+    o.hazardGeometryValid = true;
+    o.hazardBottomDelta = 0.f;
+    o.hazardTopDelta = 24.f;
+    o.grounded = true;
+    assert(sameXSameTypeDifferentObjectBall.decide(o).button == Button::Jump);
+    o.hazardIdentity = 102;
+    assert(sameXSameTypeDifferentObjectBall.decide(o).button == Button::Jump);
+
     // Two different hazard types can occupy the same X coordinate; the
     // second is a distinct collision target and must not be suppressed.
     Agent sameXDifferentHazardBall;
