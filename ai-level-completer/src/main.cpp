@@ -315,7 +315,7 @@ namespace ai_level_completer {
         return best;
     }
 
-    static float nextJumpPadDistance(PlayLayer* layer, float playerX) {
+    static float nextJumpPadDistance(PlayLayer* layer, float playerX, const CCRect& playerRect) {
         if (!layer || !layer->m_objects) return 10000.f;
         float nearest = 10000.f;
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
@@ -326,6 +326,12 @@ namespace ai_level_completer {
             const int id = object->m_objectID;
             if (id != 35 && id != 67 && id != 140 && id != 1332) continue;
             const auto rect = object->getObjectRect();
+            const float padBottom = rect.origin.y;
+            const float padTop = padBottom + rect.size.height;
+            const float playerBottom = playerRect.origin.y;
+            const float playerTop = playerBottom + playerRect.size.height;
+            if (!ailc::padOverlapsPlayerRoute(padBottom, padTop,
+                    playerBottom, playerTop)) continue;
             const float distance = ailc::approachDistance(playerX, rect.origin.x);
             if (distance >= 0.f && distance < nearest) nearest = distance;
         }
@@ -551,7 +557,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformWidth = platform.width;
         observation.platformWorldX = platform.worldX;
         observation.platformWorldY = platform.topY;
-        observation.jumpPadDistance = nextJumpPadDistance(this, playerFrontX);
+        observation.jumpPadDistance = nextJumpPadDistance(this, playerFrontX, playerRect);
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.jumpFlightTime = player->m_isRobot ? 0.42f : g_brain.learnedJumpFlightTime;
         observation.jumpApex = player->m_isRobot ? 48.f : g_brain.learnedJumpApex;
