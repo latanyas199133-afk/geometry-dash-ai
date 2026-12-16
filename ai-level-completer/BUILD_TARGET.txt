@@ -1,0 +1,2 @@
+Build target: Geometry Dash Android 64-bit, GD 2.2081, Geode 5.11.2.
+This file ensures the Android build workflow runs against the current source revision.
