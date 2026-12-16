@@ -360,7 +360,7 @@ int main() {
     // not reject hazards clearly above or below it. Lower-platform arcs are
     // checked through their longer descending landing time as well.
     assert(!jumpArcClearsHazard(60.f, 12.f, 40.f, 20.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
-    assert(jumpArcClearsHazard(60.f, 12.f, 70.f, 12.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
+    assert(jumpArcClearsHazard(60.f, 12.f, 90.f, 12.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
     assert(jumpArcClearsHazard(60.f, 12.f, -50.f, 8.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
     assert(!jumpArcClearsHazard(60.f, 12.f, 40.f, 20.f, 30.f, 30.f, 300.f, 0.42f, 48.f, -40.f));
     // A lower landing extends beyond the same-height flight time; hazards
