@@ -16,6 +16,12 @@ int main() {
     assert(classifyGroundHazard(false, false, false) == Hazard::None);
     assert(classifyGroundHazard(true, true, true) == Hazard::Spike);
 
+    // Faster movement receives a wider reaction window than the base lead.
+    LearnedTiming reactionTiming;
+    assert(reactionTiming.leadForSpeed(0.f) == 60.f);
+    assert(reactionTiming.leadForSpeed(400.f) == 80.f);
+    assert(reactionTiming.leadForSpeed(1000.f) == 120.f);
+
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     Observation o;
