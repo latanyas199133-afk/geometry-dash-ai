@@ -70,8 +70,10 @@ inline bool isNewHazardTarget(bool latched, float latchedX, bool currentValid, f
     return latched && (!currentValid || std::abs(currentX - latchedX) > 0.5f);
 }
 
-inline bool isNewPlatformTarget(bool latched, float latchedX, bool currentValid, float currentX) {
-    return latched && (!currentValid || std::abs(currentX - latchedX) > 0.5f);
+inline bool isNewPlatformTarget(bool latched, float latchedX, float latchedHeight,
+        bool currentValid, float currentX, float currentHeight) {
+    return latched && (!currentValid || std::abs(currentX - latchedX) > 0.5f ||
+        std::abs(currentHeight - latchedHeight) > 0.5f);
 }
 
 // A platform route is useful only when it is a higher landing or a
@@ -167,6 +169,7 @@ public:
         m_latchedHazardX = 0.f;
         m_platformLatched = false;
         m_latchedPlatformX = 0.f;
+        m_latchedPlatformHeightDelta = 0.f;
         m_robotHoldFramesRemaining = 0;
         m_cubeChainActive = false;
     }
@@ -181,6 +184,7 @@ private:
     float m_latchedHazardX = 0.f;
     bool m_platformLatched = false;
     float m_latchedPlatformX = 0.f;
+    float m_latchedPlatformHeightDelta = 0.f;
     int m_robotHoldFramesRemaining = 0;
     bool m_cubeChainActive = false;
 
@@ -211,7 +215,8 @@ private:
         // disappear while the platform is still ahead, so it must not re-arm
         // the same platform jump every grounded frame.
         if (isNewPlatformTarget(m_platformLatched, m_latchedPlatformX,
-                o.platformValid, o.platformWorldX)) {
+                m_latchedPlatformHeightDelta, o.platformValid,
+                o.platformWorldX, o.platformHeightDelta)) {
             m_platformLatched = false;
         }
         if (!o.platformValid || o.platformDistance <= 8.f) {
@@ -231,6 +236,7 @@ private:
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
             m_latchedPlatformX = o.platformWorldX;
+            m_latchedPlatformHeightDelta = o.platformHeightDelta;
             if (o.mode == Mode::Robot) {
                 const int holdFrames = o.platformHeightDelta > 8.f
                     ? std::clamp(static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10)
