@@ -155,6 +155,16 @@ public:
         return {};
     }
 
+    // Clear per-attempt control state after death/retry without discarding
+    // learned timing or the persistent death counter.
+    void resetEpisode() {
+        m_jumpLatched = false;
+        m_latchedHazardX = 0.f;
+        m_platformLatched = false;
+        m_robotHoldFramesRemaining = 0;
+        m_cubeChainActive = false;
+    }
+
     LearnedTiming const& timing() const { return m_timing; }
     void learnLateDeath() { m_timing.recordLateDeath(); }
     void learnEarlyDeath() { m_timing.recordEarlyDeath(); }
