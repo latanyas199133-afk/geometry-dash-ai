@@ -82,6 +82,17 @@ inline float platformRouteScoreWithLookahead(float distance, float heightDelta,
     return immediateScore + 0.35f * std::max(0.f, successorScore);
 }
 
+// A platform jump must not pre-empt hazard avoidance when a recognized
+// lethal object lies between the player and the selected landing surface.
+inline bool lethalHazardBeforePlatformLanding(Hazard hazard, float hazardDistance,
+        float platformDistance, float platformWidth) {
+    const bool lethal = hazard == Hazard::Spike || hazard == Hazard::Saw ||
+        hazard == Hazard::Animated || hazard == Hazard::Block ||
+        hazard == Hazard::Slope;
+    return lethal && hazardDistance >= 0.f &&
+        hazardDistance <= platformDistance + std::max(0.f, platformWidth);
+}
+
 // Conservative cube-route envelope. Geometry Dash's live horizontal speed is
 // supplied by the adapter; 0.42 seconds is an initial flight-time estimate,
 // not a claim of exact physics. The landing interval must overlap the range
@@ -332,7 +343,10 @@ private:
             o.platformHeightDelta, o.jumpFlightTime, platformJumpApex);
         const float platformTakeoffWindow = std::max(
             m_timing.leadForSpeed(o.horizontalSpeed), jumpRange);
-        const bool platformJump = o.platformValid &&
+        const bool hazardBeforeLanding = o.platformValid &&
+            lethalHazardBeforePlatformLanding(o.hazard, o.hazardDistance,
+                o.platformDistance, o.platformWidth);
+        const bool platformJump = o.platformValid && !hazardBeforeLanding &&
             (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             (o.platformHeightDelta >= -8.f || lowerGapJump) &&
             o.platformDistance >= 0.f &&
