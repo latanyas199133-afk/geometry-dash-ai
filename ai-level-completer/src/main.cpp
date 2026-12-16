@@ -319,11 +319,73 @@ namespace ai_level_completer {
         return nearest;
     }
 
+    struct VerticalCorridor {
+        float centerY = 0.f;
+        float halfHeight = 0.f;
+        float lookaheadDistance = 0.f;
+        bool valid = false;
+    };
+
+    // Find a conservative vertical lane through ordinary solid blocks. We
+    // intersect three short look-ahead slices so a narrow opening is not
+    // mistaken for a corridor that remains open across the player's approach.
+    // If either boundary is unknown, the flying controller stays inactive.
+    static VerticalCorridor nextVerticalCorridor(
+        PlayLayer* layer, float playerFrontX, float playerCenterY, float playerHeight
+    ) {
+        VerticalCorridor result;
+        if (!layer || !layer->m_objects) return result;
+
+        const auto* player = layer->m_player1;
+        const float speed = player ? std::max(0.f, player->m_playerSpeed) : 0.f;
+        const float lookahead = std::clamp(speed * 0.12f, 48.f, 120.f);
+        float tightestFloor = -100000.f;
+        float tightestCeiling = 100000.f;
+
+        for (int sample = 1; sample <= 3; ++sample) {
+            const float sampleX = playerFrontX + lookahead * (sample / 3.f);
+            float floorTop = -100000.f;
+            float ceilingBottom = 100000.f;
+
+            for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+                auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+                if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
+                    object->m_isPassable || object->m_isDecoration || object->m_isDecoration2)
+                    continue;
+
+                const auto rect = object->getObjectRect();
+                if (sampleX < rect.origin.x || sampleX > rect.origin.x + rect.size.width)
+                    continue;
+
+                const float bottom = rect.origin.y;
+                const float top = bottom + rect.size.height;
+                // A block intersecting the player's center is ambiguous geometry.
+                if (bottom < playerCenterY && top > playerCenterY) continue;
+                if (top <= playerCenterY) floorTop = std::max(floorTop, top);
+                if (bottom >= playerCenterY) ceilingBottom = std::min(ceilingBottom, bottom);
+            }
+
+            if (floorTop <= -99999.f || ceilingBottom >= 99999.f ||
+                ceilingBottom <= floorTop) return result;
+            tightestFloor = std::max(tightestFloor, floorTop);
+            tightestCeiling = std::min(tightestCeiling, ceilingBottom);
+        }
+
+        const float halfHeight = (tightestCeiling - tightestFloor) * 0.5f -
+            std::max(0.f, playerHeight) * 0.5f - 8.f;
+        if (halfHeight <= 4.f) return result;
+
+        result.centerY = (tightestFloor + tightestCeiling) * 0.5f;
+        result.halfHeight = halfHeight;
+        result.lookaheadDistance = lookahead;
+        result.valid = true;
+        return result;
+    }
+
     static bool isSupportedMode(PlayerObject* player) {
-        // Cube and Robot use ground-jump control. Ball uses gravity-flip
-        // control with verified 2.2081 upside-down state and hazard geometry.
-        return player && !player->m_isShip && !player->m_isBird &&
-            !player->m_isDart && !player->m_isSpider && !player->m_isSwing;
+        // Spider and Swing remain disabled until they have dedicated movement
+        // controllers. Ship, UFO (Bird), and Wave (Dart) use corridor control.
+        return player && !player->m_isSpider && !player->m_isSwing;
     }
 }
 
@@ -375,7 +437,10 @@ class $modify(AILCPlayLayer, PlayLayer) {
         const auto target = nextHazard(this, playerFrontX, playerBottomY);
         ailc::Observation observation;
         observation.mode = player->m_isBall ? ailc::Mode::Ball :
-            (player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube);
+            (player->m_isRobot ? ailc::Mode::Robot :
+            (player->m_isShip ? ailc::Mode::Ship :
+            (player->m_isBird ? ailc::Mode::Ufo :
+            (player->m_isDart ? ailc::Mode::Wave : ailc::Mode::Cube))));
         observation.hazard = target.kind;
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.nextHazardDistance = target.nextDistance;
@@ -398,8 +463,19 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.jumpFlightTime = player->m_isRobot ? 0.42f : g_brain.learnedJumpFlightTime;
         observation.jumpApex = player->m_isRobot ? 48.f : g_brain.learnedJumpApex;
-        observation.playerY = player->getPositionY();
+        observation.playerY = playerRect.origin.y + playerRect.size.height * 0.5f;
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
+        if (player->m_isShip || player->m_isBird || player->m_isDart) {
+            const auto corridor = nextVerticalCorridor(
+                this, playerFrontX, observation.playerY, playerRect.size.height
+            );
+            if (corridor.valid) {
+                observation.safeCenterY = corridor.centerY;
+                observation.safeHalfHeight = corridor.halfHeight;
+                // Flying-mode policies use this distance as their prediction horizon.
+                observation.hazardDistance = corridor.lookaheadDistance;
+            }
+        }
         observation.grounded = player->m_isOnGround;
         observation.alive = !player->m_isDead;
 
