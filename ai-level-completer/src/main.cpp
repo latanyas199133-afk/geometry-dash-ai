@@ -66,6 +66,13 @@ namespace ai_level_completer {
             agent.resetEpisode();
         }
 
+        void cancelCubeJumpMeasurement() {
+            cubeJumpPending = false;
+            measuringCubeJump = false;
+            cubeJumpElapsed = 0.f;
+            cubeJumpPendingFrames = 0;
+        }
+
         // Learn Cube airtime only from completed, non-death landings. This
         // replaces the fixed flight-time guess gradually rather than treating
         // one unusual jump as authoritative.
@@ -260,6 +267,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
 
         const bool autoPlay = Mod::get()->getSettingValue<bool>("auto-play");
         if (!autoPlay || player->m_isDead || !isSupportedMode(player)) {
+            g_brain.cancelCubeJumpMeasurement();
             if (g_brain.jumpButtonHeld) {
                 player->releaseButton(PlayerButton::Jump);
                 g_brain.jumpButtonHeld = false;
