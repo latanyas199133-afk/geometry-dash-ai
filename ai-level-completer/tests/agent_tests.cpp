@@ -282,6 +282,10 @@ int main() {
 
     // The same hazard must not trigger repeated jumps while the player is airborne.
     Agent latchedCube;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
     o.hazardDistance = 40.f;
     assert(latchedCube.decide(o).button == Button::Jump);
     o.grounded = false;
