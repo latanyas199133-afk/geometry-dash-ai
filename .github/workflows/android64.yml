@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ai-level-completer-android
+      - fix-platform-target-rearming
     paths:
       - "ai-level-completer/**"
       - ".github/workflows/android64.yml"
