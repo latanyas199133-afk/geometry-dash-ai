@@ -46,21 +46,31 @@ namespace ai_level_completer {
 
     static Brain g_brain;
 
-    static GameObject* nextHazard(PlayLayer* layer, float playerX) {
-        if (!layer || !layer->m_objects) return nullptr;
+    struct HazardTarget {
+        GameObject* object = nullptr;
+        float distance = 100000.f;
+    };
 
-        GameObject* nearest = nullptr;
-        float nearestDistance = 100000.f;
-        // GJBaseGameLayer::m_objects is a cocos2d::CCArray*, not a std::vector.
+    static HazardTarget nextHazard(PlayLayer* layer, float playerX) {
+        HazardTarget nearest;
+        if (!layer || !layer->m_objects) return nearest;
+
+        // Use the actual collision rectangle's leading edge instead of the
+        // sprite origin. This makes approach timing less dependent on sprite
+        // centering and object width. Only known lethal spike/slope objects
+        // are considered until solid-block classification is verified.
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object || (object->m_objectID != 8 && !object->m_slopeIsHazard)) continue;
+            if (object->m_isNoTouch || object->m_isPassable || object->m_isInvisible ||
+                object->m_isDecoration || object->m_isDecoration2) continue;
 
-            const float dx = object->getPositionX() - playerX;
+            const auto rect = object->getObjectRect();
+            const float dx = rect.origin.x + rect.size.width - playerX;
             if (dx < -12.f || dx > 220.f) continue;
-            if (dx < nearestDistance) {
-                nearestDistance = dx;
-                nearest = object;
+            if (dx < nearest.distance) {
+                nearest.distance = dx;
+                nearest.object = object;
             }
         }
         return nearest;
@@ -118,15 +128,14 @@ class $modify(AILCPlayLayer, PlayLayer) {
             g_brain.jumpPressedThisFrame = false;
         }
 
-        auto* spike = nextHazard(this, player->getPositionX());
+        const auto target = nextHazard(this, player->getPositionX());
+        auto* hazard = target.object;
         ailc::Observation observation;
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
-        observation.hazard = !spike ? ailc::Hazard::None :
-            (spike->m_slopeIsHazard && spike->m_objectID != 8
+        observation.hazard = !hazard ? ailc::Hazard::None :
+            (hazard->m_slopeIsHazard && hazard->m_objectID != 8
                 ? ailc::Hazard::Slope : ailc::Hazard::Spike);
-        observation.hazardDistance = spike
-            ? spike->getPositionX() - player->getPositionX()
-            : 10000.f;
+        observation.hazardDistance = hazard ? target.distance : 10000.f;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
