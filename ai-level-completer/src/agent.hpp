@@ -63,6 +63,26 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
     return distance + std::abs(heightDelta) * 0.5f - widthBonus;
 }
 
+// Conservative cube-route envelope. Geometry Dash's live horizontal speed is
+// supplied by the adapter; 0.42 seconds is an initial flight-time estimate,
+// not a claim of exact physics. The landing interval must overlap the range
+// the player is expected to travel while airborne.
+inline float estimatedJumpRange(float horizontalSpeed) {
+    return std::clamp(std::max(0.f, horizontalSpeed) * 0.42f, 72.f, 180.f);
+}
+
+inline bool isPlatformLandingReachable(float distance, float heightDelta,
+        float width, float horizontalSpeed) {
+    if (distance < 0.f || width < 12.f || heightDelta > 64.f || heightDelta < -80.f)
+        return false;
+    const float range = estimatedJumpRange(horizontalSpeed);
+    const float landingMin = range * 0.55f;
+    const float landingMax = range * 1.35f;
+    const float platformNear = distance;
+    const float platformFar = distance + width;
+    return platformFar >= landingMin && platformNear <= landingMax;
+}
+
 // Standard block object ID 1 is the ordinary cube block used as a physical
 // obstacle in early official levels. Invisible blocks are separately flagged
 // by the 2.2081 GameObject binding.
@@ -229,11 +249,16 @@ private:
         // within a conservative landing window.
         const bool lowerGapJump = o.platformHeightDelta < -8.f &&
             o.platformHeightDelta >= -80.f && o.platformDistance > 24.f;
+        const float jumpRange = estimatedJumpRange(o.horizontalSpeed);
+        const float platformTakeoffWindow = std::max(
+            m_timing.leadForSpeed(o.horizontalSpeed), jumpRange);
         const bool platformJump = o.platformValid &&
             (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             (o.platformHeightDelta >= -8.f || lowerGapJump) &&
             o.platformDistance >= 0.f &&
-            o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
+            o.platformDistance <= platformTakeoffWindow &&
+            isPlatformLandingReachable(o.platformDistance, o.platformHeightDelta,
+                o.platformWidth, o.horizontalSpeed);
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
             m_latchedPlatformX = o.platformWorldX;
