@@ -80,6 +80,7 @@ int main() {
     o.grounded = true;
     o.platformValid = true;
     o.platformDistance = 45.f;
+    o.platformWidth = 48.f;
     o.platformHeightDelta = 24.f;
     o.horizontalSpeed = 300.f;
     assert(platformAgent.decide(o).button == Button::Jump);
@@ -107,6 +108,7 @@ int main() {
     o.grounded = true;
     o.platformValid = true;
     o.platformDistance = 35.f;
+    o.platformWidth = 48.f;
     o.platformHeightDelta = 0.f;
     o.platformWorldX = 100.f;
     assert(rapidPlatforms.decide(o).button == Button::Jump);
@@ -126,6 +128,7 @@ int main() {
     o.grounded = true;
     o.platformValid = true;
     o.platformDistance = 35.f;
+    o.platformWidth = 48.f;
     o.platformWorldX = 100.f;
     o.platformWorldY = 20.f;
     o.platformHeightDelta = 20.f;
