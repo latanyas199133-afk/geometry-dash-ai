@@ -87,6 +87,41 @@ int main() {
     o.platformDistance = 150.f;
     assert(distantPlatformAgent.decide(o).button == Button::None);
 
+    // Robot can sustain a variable-height jump toward a higher platform.
+    Agent robotHoldAgent;
+    o = {};
+    o.mode = Mode::Robot;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 40.f;
+    o.platformHeightDelta = 48.f;
+    auto robotTakeoff = robotHoldAgent.decide(o);
+    assert(robotTakeoff.button == Button::Jump);
+    assert(robotTakeoff.hold);
+    // The hold remains asserted over subsequent frames, then releases.
+    bool sawRobotHoldRelease = false;
+    for (int i = 0; i < 12; ++i) {
+        auto continuing = robotHoldAgent.decide(o);
+        if (continuing.button == Button::None) {
+            sawRobotHoldRelease = true;
+            break;
+        }
+        assert(continuing.button == Button::Jump);
+        assert(continuing.hold);
+    }
+    assert(sawRobotHoldRelease);
+
+    // Cube jumps remain one-frame taps rather than inheriting Robot holds.
+    Agent cubeTapAgent;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    auto cubeTap = cubeTapAgent.decide(o);
+    assert(cubeTap.button == Button::Jump);
+    assert(!cubeTap.hold);
+
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     o = {};
