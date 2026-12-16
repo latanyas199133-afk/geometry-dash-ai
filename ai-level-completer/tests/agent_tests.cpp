@@ -15,7 +15,13 @@ int main() {
     assert(!shouldDeferJumpForPad(true, 0.f, 0.f));
     assert(!shouldDeferJumpForPad(false, 20.f, 60.f));
     assert(!shouldDeferJumpForPad(true, -1.f, 60.f));
-    // Approach distance measures to the obstacle's near face.
+    // Only pads intersecting the player's vertical route should defer a jump.
+    assert(padOverlapsPlayerRoute(0.f, 12.f, 0.f, 30.f));
+    assert(!padOverlapsPlayerRoute(80.f, 92.f, 0.f, 30.f));
+    assert(!padOverlapsPlayerRoute(-92.f, -80.f, 0.f, 30.f));
+    assert(padOverlapsPlayerRoute(30.f, 42.f, 0.f, 30.f));
+    assert(padOverlapsPlayerRoute(34.f, 46.f, 0.f, 30.f));
+        // Approach distance measures to the obstacle's near face.
     assert(leadingEdgeDistance(100.f, 130.f, 24.f) == 54.f);
     assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
     assert(leadingEdgeDistance(100.f, 80.f, 20.f) == 0.f);
