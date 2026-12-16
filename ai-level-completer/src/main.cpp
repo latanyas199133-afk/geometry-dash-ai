@@ -12,6 +12,12 @@ namespace ai_level_completer {
         bool jumpPressedThisFrame = false;
         bool jumpButtonHeld = false;
         int deaths = 0;
+        float learnedJumpFlightTime = 0.42f;
+        bool cubeJumpPending = false;
+        bool measuringCubeJump = false;
+        float cubeJumpElapsed = 0.f;
+        float cubeJumpStartX = 0.f;
+        int cubeJumpPendingFrames = 0;
 
         void load() {
             ailc::LearnedTiming timing;
@@ -20,12 +26,23 @@ namespace ai_level_completer {
             );
             timing.correction = Mod::get()->getSavedValue<float>("jump_timing_correction", 0.f);
             deaths = static_cast<int>(timing.deaths);
+            learnedJumpFlightTime = std::clamp(
+                Mod::get()->getSavedValue<float>("cube_jump_flight_time", 0.42f), 0.20f, 0.80f
+            );
+            cubeJumpPending = false;
+            measuringCubeJump = false;
+            cubeJumpElapsed = 0.f;
+            cubeJumpPendingFrames = 0;
             agent = ailc::Agent(timing);
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
         }
 
         void recordDeath(PlayerObject* player, GameObject* collision) {
+            cubeJumpPending = false;
+            measuringCubeJump = false;
+            cubeJumpElapsed = 0.f;
+            cubeJumpPendingFrames = 0;
             ++deaths;
 
             // Death totals are always retained. Timing adaptation is optional.
@@ -47,6 +64,40 @@ namespace ai_level_completer {
             jumpPressedThisFrame = false;
             jumpButtonHeld = false;
             agent.resetEpisode();
+        }
+
+        // Learn Cube airtime only from completed, non-death landings. This
+        // replaces the fixed flight-time guess gradually rather than treating
+        // one unusual jump as authoritative.
+        void observeCubeJump(bool grounded, float playerX, float dt) {
+            const float safeDt = std::clamp(dt, 0.f, 0.10f);
+            if (cubeJumpPending) {
+                if (!grounded) {
+                    cubeJumpPending = false;
+                    measuringCubeJump = true;
+                    cubeJumpElapsed = 0.f;
+                    cubeJumpStartX = playerX;
+                } else if (++cubeJumpPendingFrames > 12) {
+                    cubeJumpPending = false;
+                    cubeJumpPendingFrames = 0;
+                }
+                return;
+            }
+            if (!measuringCubeJump) return;
+            if (!grounded) {
+                cubeJumpElapsed += safeDt;
+                return;
+            }
+            const float horizontalTravel = playerX - cubeJumpStartX;
+            if (cubeJumpElapsed >= 0.20f && cubeJumpElapsed <= 0.80f &&
+                horizontalTravel >= 40.f && horizontalTravel <= 240.f) {
+                learnedJumpFlightTime = std::clamp(
+                    learnedJumpFlightTime * 0.8f + cubeJumpElapsed * 0.2f, 0.20f, 0.80f
+                );
+                Mod::get()->setSavedValue<float>("cube_jump_flight_time", learnedJumpFlightTime);
+            }
+            measuringCubeJump = false;
+            cubeJumpElapsed = 0.f;
         }
     };
 
@@ -218,6 +269,9 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
 
         const auto playerRect = player->getObjectRect();
+        if (!player->m_isRobot) {
+            g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), dt);
+        }
         const float playerBottomY = playerRect.origin.y;
         const float playerFrontX = playerRect.origin.x + playerRect.size.width;
         const auto target = nextHazard(this, playerFrontX, playerBottomY);
@@ -240,6 +294,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformWorldX = platform.worldX;
         observation.platformWorldY = platform.topY;
         observation.horizontalSpeed = player->m_playerSpeed;
+        observation.jumpFlightTime = g_brain.learnedJumpFlightTime;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
         observation.grounded = player->m_isOnGround;
@@ -255,6 +310,11 @@ class $modify(AILCPlayLayer, PlayLayer) {
             g_brain.jumpButtonHeld = false;
         }
         g_brain.jumpPressedThisFrame = wantsJump;
+        if (!player->m_isRobot && wantsJump && player->m_isOnGround &&
+            !g_brain.measuringCubeJump && !g_brain.cubeJumpPending) {
+            g_brain.cubeJumpPending = true;
+            g_brain.cubeJumpPendingFrames = 0;
+        }
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
