@@ -29,6 +29,8 @@ struct Observation {
     float safeHalfHeight = 0.f;
     float verticalVelocity = 0.f;
     float horizontalSpeed = 0.f;
+    // Estimated Cube jump flight duration, refined by successful landings.
+    float jumpFlightTime = 0.42f;
     bool grounded = false;
     bool alive = true;
     // Optional next-platform geometry supplied by the live game adapter.
@@ -67,15 +69,16 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
 // supplied by the adapter; 0.42 seconds is an initial flight-time estimate,
 // not a claim of exact physics. The landing interval must overlap the range
 // the player is expected to travel while airborne.
-inline float estimatedJumpRange(float horizontalSpeed) {
-    return std::clamp(std::max(0.f, horizontalSpeed) * 0.42f, 72.f, 180.f);
+inline float estimatedJumpRange(float horizontalSpeed, float flightTime = 0.42f) {
+    const float duration = std::clamp(flightTime, 0.20f, 0.80f);
+    return std::clamp(std::max(0.f, horizontalSpeed) * duration, 72.f, 240.f);
 }
 
 inline bool isPlatformLandingReachable(float distance, float heightDelta,
-        float width, float horizontalSpeed) {
+        float width, float horizontalSpeed, float flightTime = 0.42f) {
     if (distance < 0.f || width < 12.f || heightDelta > 64.f || heightDelta < -80.f)
         return false;
-    const float range = estimatedJumpRange(horizontalSpeed);
+    const float range = estimatedJumpRange(horizontalSpeed, flightTime);
     const float landingMin = range * 0.55f;
     const float landingMax = range * 1.35f;
     const float platformNear = distance;
@@ -249,7 +252,7 @@ private:
         // within a conservative landing window.
         const bool lowerGapJump = o.platformHeightDelta < -8.f &&
             o.platformHeightDelta >= -80.f && o.platformDistance > 24.f;
-        const float jumpRange = estimatedJumpRange(o.horizontalSpeed);
+        const float jumpRange = estimatedJumpRange(o.horizontalSpeed, o.jumpFlightTime);
         const float platformTakeoffWindow = std::max(
             m_timing.leadForSpeed(o.horizontalSpeed), jumpRange);
         const bool platformJump = o.platformValid &&
@@ -258,7 +261,7 @@ private:
             o.platformDistance >= 0.f &&
             o.platformDistance <= platformTakeoffWindow &&
             isPlatformLandingReachable(o.platformDistance, o.platformHeightDelta,
-                o.platformWidth, o.horizontalSpeed);
+                o.platformWidth, o.horizontalSpeed, o.jumpFlightTime);
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
             m_latchedPlatformX = o.platformWorldX;
