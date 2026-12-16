@@ -22,6 +22,8 @@ struct Observation {
     float hazardBottomDelta = 0.f;
     float hazardTopDelta = 0.f;
     bool hazardGeometryValid = false;
+    // Stable identity of the live GameObject; zero means unavailable.
+    std::uintptr_t hazardIdentity = 0;
     // Stable world-space X coordinate identifies the current hazard target.
     float hazardWorldX = 0.f;
     float playerY = 0.f;
@@ -123,6 +125,16 @@ inline bool isPlatformLandingReachable(float distance, float heightDelta,
 // Detect a new hazard target so consecutive obstacles can each trigger a jump.
 inline bool isNewHazardTarget(bool latched, float latchedX, bool currentValid, float currentX) {
     return latched && (!currentValid || std::abs(currentX - latchedX) > 0.5f);
+}
+
+// Prefer the live object's identity so stacked/same-X hazards of the same
+// type remain distinct. Fall back to type + world X when no identity exists.
+inline bool sameBallHazardTarget(std::uintptr_t currentIdentity, Hazard currentType,
+        float currentX, std::uintptr_t latchedIdentity, Hazard latchedType,
+        float latchedX) {
+    if (currentIdentity != 0 || latchedIdentity != 0)
+        return currentIdentity != 0 && currentIdentity == latchedIdentity;
+    return currentType == latchedType && std::abs(currentX - latchedX) <= 0.5f;
 }
 
 inline bool isNewPlatformTarget(bool latched, float latchedX, float latchedY,
@@ -230,6 +242,7 @@ public:
         m_ballFlipLatched = false;
         m_latchedBallSurfaceX = 0.f;
         m_latchedBallSurface = Hazard::None;
+        m_latchedBallHazardIdentity = 0;
     }
 
     LearnedTiming const& timing() const { return m_timing; }
@@ -248,6 +261,7 @@ private:
     bool m_ballFlipLatched = false;
     float m_latchedBallSurfaceX = 0.f;
     Hazard m_latchedBallSurface = Hazard::None;
+    std::uintptr_t m_latchedBallHazardIdentity = 0;
 
     Action groundJump(Observation const& o) {
         // Continue an intentional Robot hold across updates. Cube remains
@@ -402,10 +416,13 @@ private:
         const bool overlapsPlayer = o.hazardGeometryValid &&
             o.hazardBottomDelta <= std::max(12.f, o.playerHeight + collisionMargin) &&
             o.hazardTopDelta >= -collisionMargin;
+        const bool sameLatchedHazard = sameBallHazardTarget(
+            o.hazardIdentity, o.hazard, o.hazardWorldX,
+            m_latchedBallHazardIdentity, m_latchedBallSurface, m_latchedBallSurfaceX
+        );
         if (!lethal || !overlapsPlayer || !o.grounded) {
             if (m_ballFlipLatched && (!lethal || !o.hazardGeometryValid ||
-                    o.hazard != m_latchedBallSurface ||
-                    std::abs(o.hazardWorldX - m_latchedBallSurfaceX) > 0.5f)) {
+                    !sameLatchedHazard)) {
                 m_ballFlipLatched = false;
                 m_latchedBallSurface = Hazard::None;
             }
@@ -414,14 +431,13 @@ private:
 
         // Ball input reverses gravity. Latch the physical hazard target so
         // holding the same collision in the scan cannot flip gravity twice.
-        const bool sameHazard = m_ballFlipLatched &&
-            o.hazard == m_latchedBallSurface &&
-            std::abs(o.hazardWorldX - m_latchedBallSurfaceX) <= 0.5f;
+        const bool sameHazard = m_ballFlipLatched && sameLatchedHazard;
         if (sameHazard) return {};
 
         m_ballFlipLatched = true;
         m_latchedBallSurface = o.hazard;
         m_latchedBallSurfaceX = o.hazardWorldX;
+        m_latchedBallHazardIdentity = o.hazardIdentity;
         return {Button::Jump, false};
     }
 };
