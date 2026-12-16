@@ -22,6 +22,8 @@ struct Observation {
     float hazardBottomDelta = 0.f;
     float hazardTopDelta = 0.f;
     bool hazardGeometryValid = false;
+    // Stable world-space X coordinate identifies the current hazard target.
+    float hazardWorldX = 0.f;
     float playerY = 0.f;
     float safeCenterY = 0.f;
     float safeHalfHeight = 0.f;
@@ -62,6 +64,11 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
 // Standard block object ID 1 is the ordinary cube block used as a physical
 // obstacle in early official levels. Invisible blocks are separately flagged
 // by the 2.2081 GameObject binding.
+// Detect a new hazard target so consecutive obstacles can each trigger a jump.
+inline bool isNewHazardTarget(bool latched, float latchedX, bool currentValid, float currentX) {
+    return latched && (!currentValid || std::abs(currentX - latchedX) > 0.5f);
+}
+
 // A platform route is useful only when it is a higher landing or a
 // same/lower landing across a real gap from the current support block.
 inline bool isPlatformJumpTarget(float heightDelta, bool hasSupport, float gapAfterSupport) {
@@ -155,6 +162,7 @@ public:
 private:
     LearnedTiming m_timing;
     bool m_jumpLatched = false;
+    float m_latchedHazardX = 0.f;
     bool m_platformLatched = false;
     int m_robotHoldFramesRemaining = 0;
     bool m_cubeChainActive = false;
@@ -174,6 +182,7 @@ private:
             // be released; otherwise a held input could persist indefinitely.
             if (!o.hazardGeometryValid || o.hazardDistance < -12.f) {
                 m_cubeChainActive = false;
+                m_jumpLatched = false;
                 return {};
             }
             return {Button::Jump, true};
@@ -210,6 +219,10 @@ private:
             return {Button::Jump, false};
         }
 
+        if (isNewHazardTarget(m_jumpLatched, m_latchedHazardX,
+                o.hazardGeometryValid, o.hazardWorldX)) {
+            m_jumpLatched = false;
+        }
         const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Saw ||
             o.hazard == Hazard::Animated || o.hazard == Hazard::Block ||
             o.hazard == Hazard::Slope;
@@ -224,6 +237,7 @@ private:
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
         if (approaching && o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
+            m_latchedHazardX = o.hazardWorldX;
             const float obstacleGap = o.nextHazardDistance - o.hazardDistance;
             if (o.mode == Mode::Cube && o.nextHazardDistance > o.hazardDistance &&
                 obstacleGap >= 0.f && obstacleGap <= 100.f) {
