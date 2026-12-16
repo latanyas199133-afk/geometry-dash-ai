@@ -5,6 +5,7 @@ on:
     branches:
       - ai-level-completer-android
       - fix-platform-target-rearming
+      - fix-platform-target-height-identity
     paths:
       - "ai-level-completer/**"
       - ".github/workflows/android64.yml"
