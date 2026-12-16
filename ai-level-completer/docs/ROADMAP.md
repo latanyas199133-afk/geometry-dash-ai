@@ -6,7 +6,7 @@
 - Agent decisions are local and deterministic.
 - Local saved values retain death count and timing adjustment.
 - A separate engine-independent decision core now defines policies for cube, robot, spider, UFO, ship, wave, and ball.
-- Native unit tests cover basic cube decisions, death-learning adjustment, dead-player safety, ship hold decisions, and UFO taps.
+- Native unit tests cover basic cube decisions, death-learning adjustment, dead-player safety, ship hold decisions, and UFO taps. The standalone decision-core test executable was compiled with `g++ -std=c++17 -Wall -Wextra -Werror` and passed.
 
 ## Integration still required
 
