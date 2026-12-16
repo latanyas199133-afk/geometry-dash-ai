@@ -67,12 +67,34 @@ namespace ai_level_completer {
         bool valid = false;
     };
 
-    // Find a promising ordinary solid landing surface. This is separate
-    // from lethal hazards: platforms can be jumped onto, crossed, or dropped to.
-    static PlatformTarget nextPlatform(PlayLayer* layer, float playerRightX, float playerBottomY) {
+    // Find a genuinely different landing route. Same-height and lower
+    // platforms count only when there is a measurable gap after the block
+    // currently supporting the player. This prevents every ordinary floor
+    // block from being mistaken for a reason to jump.
+    static PlatformTarget nextPlatform(
+        PlayLayer* layer, float playerLeftX, float playerRightX, float playerBottomY
+    ) {
         PlatformTarget best;
         float bestScore = 100000.f;
         if (!layer || !layer->m_objects) return best;
+
+        float supportRight = -100000.f;
+        bool hasSupport = false;
+        for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+            auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+            if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
+                object->m_isPassable || object->m_isDecoration || object->m_isDecoration2) continue;
+            const auto rect = object->getObjectRect();
+            const float top = rect.origin.y + rect.size.height;
+            const bool supportsPlayer = std::abs(top - playerBottomY) <= 8.f &&
+                rect.origin.x <= playerRightX + 2.f &&
+                rect.origin.x + rect.size.width >= playerLeftX - 2.f;
+            if (supportsPlayer) {
+                supportRight = std::max(supportRight, rect.origin.x + rect.size.width);
+                hasSupport = true;
+            }
+        }
+
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
@@ -81,14 +103,17 @@ namespace ai_level_completer {
             const float dx = ailc::approachDistance(playerRightX, rect.origin.x);
             const float top = rect.origin.y + rect.size.height;
             const float heightDelta = top - playerBottomY;
-            const bool reachableHeight = heightDelta >= -120.f && heightDelta <= 64.f;
-            const bool requiresRoute = heightDelta < -8.f ||
-                dx > 8.f || heightDelta > 8.f;
-            if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresRoute) continue;
+            if (dx < -12.f || dx > 220.f || heightDelta < -80.f || heightDelta > 64.f) continue;
 
-            // Prefer close, broad, modest-height-change surfaces over a
-            // narrow or dramatically lower candidate. This is a deterministic
-            // safety heuristic, not a full jump-arc/collision simulation.
+            const float gapAfterSupport = hasSupport
+                ? rect.origin.x - supportRight
+                : -100000.f;
+            const bool higherLanding = heightDelta > 8.f;
+            const bool gapLanding = hasSupport && gapAfterSupport > 24.f &&
+                heightDelta <= 8.f && heightDelta >= -80.f;
+            if (!higherLanding && !gapLanding) continue;
+
+            // Prefer close, broad, modest-height-change landing surfaces.
             const float score = ailc::platformRouteScore(dx, heightDelta, rect.size.width);
             if (score < bestScore) {
                 bestScore = score;
@@ -203,7 +228,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.hazardBottomDelta = target.bottomDelta;
         observation.hazardTopDelta = target.topDelta;
         const auto platform = nextPlatform(
-            this, playerRect.origin.x + playerRect.size.width, playerBottomY
+            this, playerRect.origin.x, playerRect.origin.x + playerRect.size.width, playerBottomY
         );
         observation.platformValid = platform.valid;
         observation.platformDistance = platform.distance;
