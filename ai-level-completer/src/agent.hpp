@@ -192,12 +192,26 @@ inline Hazard classifyHazardObjectId(int id) {
         case 177: case 178: case 179: case 216: case 217: case 218:
         case 243: case 244: case 392: case 397: case 398: case 399:
         case 421: case 422: case 446: case 447: case 458: case 459:
-        case 667: case 720: case 1711: case 1712: case 1713: case 1714:
-        case 1715: case 1719: case 1720: case 1721:
+        case 144: case 145: case 205: case 459:
+        case 667: case 720:
+        case 1701: case 1702: case 1703:
+        case 1708: case 1709: case 1710:
+        case 1711: case 1712: case 1713: case 1714: case 1715: case 1716:
+        case 1719: case 1720: case 1721: case 1722:
+        case 1725: case 1726: case 1727: case 1728: case 1729:
             return Hazard::Spike;
-        // Rotating saw blades (the standard size variants).
+        // Rotating saw blades, including the newer gear-blade variants.
         case 88: case 89: case 98:
+        case 1705: case 1706: case 1707:
+        case 1734: case 1735: case 1736:
             return Hazard::Saw;
+        // Explicit slope hazards must not depend on an auxiliary runtime flag.
+        case 363: case 364: case 366: case 367:
+        case 1717: case 1718: case 1723: case 1724: case 1732: case 1733:
+            return Hazard::Slope;
+        // Square black hazards use the block collision policy.
+        case 1730: case 1731:
+            return Hazard::Block;
         // Animated monster / beast hazards and animated pit.
         case 918: case 919: case 1327: case 1328:
             return Hazard::Animated;
