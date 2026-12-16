@@ -123,7 +123,11 @@ private:
         if (!o.platformValid || o.platformDistance <= 8.f) {
             m_platformLatched = false;
         }
+        // Only jump up to a higher surface or across a same-height gap.
+        // A lower target is a drop/landing route: keep moving and let gravity
+        // carry the player down instead of jumping away from it.
         const bool platformJump = o.platformValid &&
+            o.platformHeightDelta >= -8.f &&
             (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             o.platformDistance >= 0.f &&
             o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
