@@ -79,9 +79,9 @@ namespace ai_level_completer {
             // allows a natural fall when the route descends.
             const float heightDelta = top - playerBottomY;
             const bool reachableHeight = heightDelta >= -120.f && heightDelta <= 64.f;
-            const bool requiresJump = heightDelta >= -8.f &&
-                (dx > 8.f || heightDelta > 8.f);
-            if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresJump) continue;
+            const bool requiresRoute = heightDelta < -8.f ||
+                dx > 8.f || heightDelta > 8.f;
+            if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresRoute) continue;
             if (dx < nearest.distance) {
                 nearest.distance = dx;
                 nearest.topY = top;
