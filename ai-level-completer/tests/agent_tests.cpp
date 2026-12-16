@@ -27,6 +27,22 @@ int main() {
     assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
     assert(platformRouteScore(40.f, 0.f, 40.f) < platformRouteScore(40.f, -80.f, 40.f));
 
+    // Height-aware jump trajectories: higher landings happen earlier,
+    // lower landings later, and platforms at/above the apex are unreachable.
+    const float levelTime = estimatedLandingTime(0.f, 0.42f, 48.f);
+    const float upperTime = estimatedLandingTime(24.f, 0.42f, 48.f);
+    const float lowerTime = estimatedLandingTime(-40.f, 0.42f, 48.f);
+    assert(std::abs(levelTime - 0.42f) < 0.001f);
+    assert(upperTime < levelTime);
+    assert(lowerTime > levelTime);
+    assert(estimatedLandingTime(48.f, 0.42f, 48.f) == 0.f);
+    assert(estimatedLandingRange(300.f, 24.f, 0.42f, 48.f) <
+        estimatedLandingRange(300.f, 0.f, 0.42f, 48.f));
+    assert(estimatedLandingRange(300.f, -40.f, 0.42f, 48.f) >
+        estimatedLandingRange(300.f, 0.f, 0.42f, 48.f));
+    assert(isPlatformLandingReachable(70.f, 24.f, 48.f, 300.f, 0.42f, 48.f));
+    assert(!isPlatformLandingReachable(70.f, 52.f, 48.f, 300.f, 0.42f, 48.f));
+
     // Known lethal object catalogue: alternate spikes, saws and animated hazards.
     assert(classifyHazardObjectId(8) == Hazard::Spike);
     assert(classifyHazardObjectId(103) == Hazard::Spike);
