@@ -12,6 +12,11 @@ int main() {
     assert(approachDistance(100.f, 130.f) == 30.f);
     assert(approachDistance(100.f, 80.f) == -20.f);
 
+    // Route scoring prefers a wider landing at equal distance/height and
+    // penalizes large vertical changes.
+    assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
+    assert(platformRouteScore(40.f, 0.f, 40.f) < platformRouteScore(40.f, -80.f, 40.f));
+
     // Standard level blocks and invisible blocks both use the block policy.
     assert(classifyGroundHazard(true, false, false, false) == Hazard::Spike);
     assert(classifyGroundHazard(false, true, false, false) == Hazard::Slope);
