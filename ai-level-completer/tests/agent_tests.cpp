@@ -160,6 +160,12 @@ int main() {
     assert(!lethalHazardBeforePlatformLanding(Hazard::Spike, 160.f, 100.f, 48.f));
     assert(!lethalHazardBeforePlatformLanding(Hazard::None, 40.f, 100.f, 48.f));
     assert(!lethalHazardBeforePlatformLanding(Hazard::Spike, -5.f, 100.f, 48.f));
+    // Route lookahead measures from the candidate landing's right edge:
+    // hazards before or within the successor landing invalidate that route,
+    // while hazards beyond its far edge do not.
+    assert(lethalHazardBeforePlatformLanding(Hazard::Spike, 20.f, 60.f, 48.f));
+    assert(lethalHazardBeforePlatformLanding(Hazard::Saw, 90.f, 60.f, 48.f) == false);
+    assert(!lethalHazardBeforePlatformLanding(Hazard::None, 20.f, 60.f, 48.f));
     Agent hazardPriorityAgent;
     o = {};
     o.mode = Mode::Cube;
