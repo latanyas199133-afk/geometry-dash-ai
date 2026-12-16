@@ -1,0 +1,9 @@
+{
+  "geode": "4.4.0",
+  "gd": { "android": "2.2081" },
+  "id": "latanya.ai-level-completer",
+  "name": "AI Level Completer",
+  "version": "0.1.0",
+  "developer": "Latanya",
+  "description": "An offline autonomous Geometry Dash player that observes gameplay, makes decisions, and learns from attempts."
+}
