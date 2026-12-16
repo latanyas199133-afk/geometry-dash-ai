@@ -148,6 +148,7 @@ int main() {
     o.platformWorldX = 100.f;
     o.platformWorldY = 20.f;
     o.platformHeightDelta = 20.f;
+    o.jumpApex = 64.f; // Keep the 48-unit stacked target inside this test's reach.
     assert(stackedPlatforms.decide(o).button == Button::Jump);
     // The player's relative height changes in flight, but the same absolute
     // landing target must not be mistaken for a new platform.
