@@ -44,6 +44,15 @@ int main() {
     o.platformHeightDelta = 0.f;
     o.platformDistance = 35.f;
     assert(levelPlatformAgent.decide(o).button == Button::Jump);
+    // The same still-visible platform must not trigger another grounded jump.
+    assert(levelPlatformAgent.decide(o).button == Button::None);
+    // Once the target is adjacent, the latch rearms for the next platform.
+    o.platformValid = false;
+    o.platformDistance = 4.f;
+    assert(levelPlatformAgent.decide(o).button == Button::None);
+    o.platformValid = true;
+    o.platformDistance = 35.f;
+    assert(levelPlatformAgent.decide(o).button == Button::Jump);
 
     // Do not jump for a platform immediately adjacent to the player's feet.
     Agent adjacentPlatformAgent;
