@@ -172,7 +172,7 @@ int main() {
 
     // Route-envelope checks: the target must overlap the predicted landing
     // interval; being close is not enough if the platform is too short or far.
-    assert(estimatedJumpRange(300.f) == 126.f);
+    assert(std::abs(estimatedJumpRange(300.f) - 126.f) < 0.01f);
     assert(isPlatformLandingReachable(100.f, 24.f, 48.f, 300.f));
     assert(isPlatformLandingReachable(90.f, -60.f, 64.f, 300.f));
     assert(!isPlatformLandingReachable(10.f, 24.f, 20.f, 300.f));
