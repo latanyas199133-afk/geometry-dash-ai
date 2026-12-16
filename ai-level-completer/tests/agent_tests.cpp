@@ -164,7 +164,9 @@ int main() {
     // hazards before or within the successor landing invalidate that route,
     // while hazards beyond its far edge do not.
     assert(lethalHazardBeforePlatformLanding(Hazard::Spike, 20.f, 60.f, 48.f));
+    assert(lethalHazardBeforePlatformLanding(Hazard::Saw, 108.f, 60.f, 48.f));
     assert(!lethalHazardBeforePlatformLanding(Hazard::Saw, 120.f, 60.f, 48.f));
+    assert(!lethalHazardBeforePlatformLanding(Hazard::Spike, -4.f, 60.f, 48.f));
     assert(!lethalHazardBeforePlatformLanding(Hazard::None, 20.f, 60.f, 48.f));
     Agent hazardPriorityAgent;
     o = {};
