@@ -3,6 +3,7 @@
 #include "agent.hpp"
 
 #include <algorithm>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -162,7 +163,6 @@ namespace ai_level_completer {
         PlayLayer* layer, float playerLeftX, float playerRightX, float playerBottomY
     ) {
         PlatformTarget best;
-        float bestScore = 100000.f;
         if (!layer || !layer->m_objects) return best;
 
         auto* player = layer->m_player1;
@@ -189,6 +189,14 @@ namespace ai_level_completer {
             }
         }
 
+        struct Candidate {
+            float distance = 0.f;
+            float topY = 0.f;
+            float width = 0.f;
+            float worldX = 0.f;
+            float immediateScore = 0.f;
+        };
+        std::vector<Candidate> candidates;
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
@@ -206,14 +214,61 @@ namespace ai_level_completer {
                     dx, heightDelta, rect.size.width, hasSupport, gapAfterSupport,
                     horizontalSpeed, jumpFlightTime, jumpApex)) continue;
 
-            // Prefer close, broad, modest-height-change landing surfaces.
-            const float score = ailc::platformRouteScore(dx, heightDelta, rect.size.width);
-            if (score < bestScore) {
-                bestScore = score;
-                best.distance = dx;
-                best.topY = top;
-                best.width = rect.size.width;
-                best.worldX = rect.origin.x;
+            candidates.push_back({
+                dx, top, rect.size.width, rect.origin.x,
+                ailc::platformRouteScore(dx, heightDelta, rect.size.width)
+            });
+        }
+
+        // Evaluate only the eight best immediate candidates. This bounds the
+        // extra scan cost while still allowing downstream route quality to
+        // change the choice between plausible first landings.
+        std::sort(candidates.begin(), candidates.end(),
+            [](Candidate const& a, Candidate const& b) {
+                return a.immediateScore < b.immediateScore;
+            });
+        if (candidates.size() > 8) candidates.resize(8);
+
+        float bestScore = 100000.f;
+        for (auto const& candidate : candidates) {
+            bool hasReachableSuccessor = false;
+            float bestSuccessorScore = 100000.f;
+            const float candidateRight = candidate.worldX + candidate.width;
+
+            for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
+                auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
+                if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
+                    object->m_isPassable || object->m_isDecoration || object->m_isDecoration2) continue;
+                const auto rect = object->getObjectRect();
+                const float successorDistance =
+                    ailc::approachDistance(candidateRight, rect.origin.x);
+                if (successorDistance <= 8.f || successorDistance > 220.f) continue;
+
+                const float successorTop = rect.origin.y + rect.size.height;
+                const float successorHeightDelta = successorTop - candidate.topY;
+                if (!ailc::isReachablePlatformJumpTarget(
+                        successorDistance, successorHeightDelta, rect.size.width,
+                        true, successorDistance, horizontalSpeed, jumpFlightTime, jumpApex)) continue;
+
+                hasReachableSuccessor = true;
+                bestSuccessorScore = std::min(bestSuccessorScore,
+                    ailc::platformRouteScore(successorDistance, successorHeightDelta,
+                        rect.size.width));
+            }
+
+            const float routeScore = ailc::platformRouteScoreWithLookahead(
+                candidate.distance,
+                candidate.topY - playerBottomY,
+                candidate.width,
+                hasReachableSuccessor,
+                bestSuccessorScore
+            );
+            if (routeScore < bestScore) {
+                bestScore = routeScore;
+                best.distance = candidate.distance;
+                best.topY = candidate.topY;
+                best.width = candidate.width;
+                best.worldX = candidate.worldX;
                 best.valid = true;
             }
         }
