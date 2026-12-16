@@ -33,6 +33,8 @@ struct Observation {
     float jumpFlightTime = 0.42f;
     float jumpApex = 48.f;
     bool grounded = false;
+    // True when Ball gravity currently pulls toward the ceiling.
+    bool gravityInverted = false;
     bool alive = true;
     // Optional next-platform geometry supplied by the live game adapter.
     bool platformValid = false;
@@ -224,6 +226,9 @@ public:
         m_latchedPlatformWorldY = 0.f;
         m_robotHoldFramesRemaining = 0;
         m_cubeChainActive = false;
+        m_ballFlipLatched = false;
+        m_latchedBallSurfaceX = 0.f;
+        m_latchedBallSurface = Hazard::None;
     }
 
     LearnedTiming const& timing() const { return m_timing; }
@@ -239,6 +244,9 @@ private:
     float m_latchedPlatformWorldY = 0.f;
     int m_robotHoldFramesRemaining = 0;
     bool m_cubeChainActive = false;
+    bool m_ballFlipLatched = false;
+    float m_latchedBallSurfaceX = 0.f;
+    Hazard m_latchedBallSurface = Hazard::None;
 
     Action groundJump(Observation const& o) {
         // Continue an intentional Robot hold across updates. Cube remains
@@ -377,11 +385,35 @@ private:
     Action ballFlip(Observation const& o) {
         const bool nearBoundary = o.hazardDistance >= 0.f && o.hazardDistance <=
             std::max(36.f, o.horizontalSpeed * 0.10f);
-        if (!nearBoundary) return {};
-        if ((o.hazard == Hazard::Floor && o.grounded) ||
-            (o.hazard == Hazard::Ceiling && o.playerY > o.safeCenterY))
-            return {Button::Jump, false};
-        return {};
+        if (!nearBoundary) {
+            m_ballFlipLatched = false;
+            m_latchedBallSurface = Hazard::None;
+            return {};
+        }
+
+        // Ball should flip only when contacting the surface gravity currently
+        // pulls toward. A surface on the opposite side is not a valid trigger.
+        const Hazard gravitySurface = o.gravityInverted ? Hazard::Ceiling : Hazard::Floor;
+        if (o.hazard != gravitySurface || !o.grounded) {
+            if (m_ballFlipLatched && (o.hazard != m_latchedBallSurface ||
+                    std::abs(o.hazardWorldX - m_latchedBallSurfaceX) > 0.5f)) {
+                m_ballFlipLatched = false;
+                m_latchedBallSurface = Hazard::None;
+            }
+            return {};
+        }
+
+        // One input per physical surface target. Keep the latch until the
+        // surface is left or a distinct surface is observed.
+        const bool sameSurface = m_ballFlipLatched &&
+            o.hazard == m_latchedBallSurface &&
+            std::abs(o.hazardWorldX - m_latchedBallSurfaceX) <= 0.5f;
+        if (sameSurface) return {};
+
+        m_ballFlipLatched = true;
+        m_latchedBallSurface = o.hazard;
+        m_latchedBallSurfaceX = o.hazardWorldX;
+        return {Button::Jump, false};
     }
 };
 
