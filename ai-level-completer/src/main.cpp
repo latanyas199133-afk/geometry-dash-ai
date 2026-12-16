@@ -62,7 +62,7 @@ namespace ai_level_completer {
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object || (object->m_objectID != 8 && !object->m_slopeIsHazard)) continue;
-            if (object->m_isNoTouch || object->m_isPassable || object->m_isInvisible ||
+            if (object->m_isNoTouch || object->m_isPassable ||
                 object->m_isDecoration || object->m_isDecoration2) continue;
 
             const auto rect = object->getObjectRect();
