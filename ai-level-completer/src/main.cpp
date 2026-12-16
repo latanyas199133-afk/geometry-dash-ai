@@ -268,8 +268,16 @@ namespace ai_level_completer {
                     if (hazardKind == ailc::Hazard::None) continue;
 
                     const auto hazardRect = hazardObject->getObjectRect();
+                    const float hazardLeft = hazardRect.origin.x;
+                    const float hazardRight = hazardLeft + hazardRect.size.width;
+                    const float successorRight = rect.origin.x + rect.size.width;
+                    // Test rectangle overlap, not only the hazard's left edge:
+                    // wide hazards can begin before candidateRight and still
+                    // extend into the next jump corridor.
+                    if (hazardRight <= candidateRight || hazardLeft >= successorRight)
+                        continue;
                     const float hazardDistance =
-                        ailc::approachDistance(candidateRight, hazardRect.origin.x);
+                        std::max(0.f, ailc::approachDistance(candidateRight, hazardLeft));
                     if (ailc::lethalHazardBeforePlatformLanding(
                             hazardKind, hazardDistance, successorDistance, rect.size.width)) {
                         hazardBlocksSuccessor = true;
