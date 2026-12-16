@@ -274,8 +274,12 @@ private:
         // within a conservative landing window.
         const bool lowerGapJump = o.platformHeightDelta < -8.f &&
             o.platformHeightDelta >= -80.f && o.platformDistance > 24.f;
+        // Robot can extend its jump by holding; do not constrain its route
+        // envelope with the separately learned Cube apex.
+        const float platformJumpApex = o.mode == Mode::Robot
+            ? std::max(o.jumpApex, 65.f) : o.jumpApex;
         const float jumpRange = estimatedLandingRange(o.horizontalSpeed,
-            o.platformHeightDelta, o.jumpFlightTime, o.jumpApex);
+            o.platformHeightDelta, o.jumpFlightTime, platformJumpApex);
         const float platformTakeoffWindow = std::max(
             m_timing.leadForSpeed(o.horizontalSpeed), jumpRange);
         const bool platformJump = o.platformValid &&
@@ -284,7 +288,7 @@ private:
             o.platformDistance >= 0.f &&
             o.platformDistance <= platformTakeoffWindow &&
             isPlatformLandingReachable(o.platformDistance, o.platformHeightDelta,
-                o.platformWidth, o.horizontalSpeed, o.jumpFlightTime, o.jumpApex);
+                o.platformWidth, o.horizontalSpeed, o.jumpFlightTime, platformJumpApex);
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
             m_latchedPlatformX = o.platformWorldX;
