@@ -202,6 +202,11 @@ int main() {
     assert(estimatedJumpRange(300.f, 0.50f) > estimatedJumpRange(300.f, 0.35f));
     assert(isPlatformLandingReachable(100.f, 24.f, 48.f, 300.f));
     assert(isPlatformLandingReachable(120.f, 24.f, 48.f, 300.f, 0.50f));
+    // A platform that only clips the predicted landing interval is not a
+    // dependable target; require a usable overlap rather than a one-unit touch.
+    assert(!isPlatformLandingReachable(150.f, 0.f, 12.f, 300.f));
+    assert(isPlatformLandingReachable(115.f, 0.f, 48.f, 300.f));
+    assert(!isPlatformLandingReachable(150.f, 0.f, 48.f, 300.f));
     assert(isPlatformLandingReachable(90.f, -60.f, 64.f, 300.f));
     assert(!isPlatformLandingReachable(10.f, 24.f, 20.f, 300.f));
     assert(!isPlatformLandingReachable(190.f, 24.f, 12.f, 300.f));
