@@ -105,7 +105,13 @@ inline bool isPlatformLandingReachable(float distance, float heightDelta,
     const float range = estimatedLandingRange(horizontalSpeed, heightDelta, flightTime, jumpApex);
     const float landingMin = range * 0.55f;
     const float landingMax = range * 1.20f;
-    return distance + width >= landingMin && distance <= landingMax;
+    const float platformNear = distance;
+    const float platformFar = distance + width;
+    const float overlap = std::max(0.f,
+        std::min(platformFar, landingMax) - std::max(platformNear, landingMin));
+    const float requiredOverlap = std::min(width,
+        std::max(12.f, std::min(24.f, width * 0.5f)));
+    return overlap >= requiredOverlap;
 }
 
 // Standard block object ID 1 is the ordinary cube block used as a physical
