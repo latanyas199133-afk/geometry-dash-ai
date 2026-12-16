@@ -238,6 +238,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.platformHeightDelta = platform.topY - playerBottomY;
         observation.platformWidth = platform.width;
         observation.platformWorldX = platform.worldX;
+        observation.platformWorldY = platform.topY;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
