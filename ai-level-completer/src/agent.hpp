@@ -9,7 +9,7 @@ namespace ailc {
 // this layer never calls an online service and is deterministic for a given
 // observation and learned parameter set.
 enum class Mode : std::uint8_t { Cube, Ship, Ball, Ufo, Wave, Robot, Spider };
-enum class Hazard : std::uint8_t { None, Spike, Block, Slope, Ceiling, Floor, Gap, Unknown };
+enum class Hazard : std::uint8_t { None, Spike, Saw, Animated, Block, Slope, Ceiling, Floor, Gap, Unknown };
 enum class Button : std::uint8_t { None, Jump };
 
 struct Observation {
@@ -58,6 +58,29 @@ inline float platformRouteScore(float distance, float heightDelta, float width) 
 // Standard block object ID 1 is the ordinary cube block used as a physical
 // obstacle in early official levels. Invisible blocks are separately flagged
 // by the 2.2081 GameObject binding.
+// Known lethal object IDs from Geometry Dash's object catalogue. This is an
+// explicit allowlist: unknown IDs are deliberately not guessed to be deadly.
+inline Hazard classifyHazardObjectId(int id) {
+    switch (id) {
+        // Standard and alternate ground spikes / pit hazards.
+        case 8: case 9: case 39: case 61: case 103: case 135:
+        case 177: case 178: case 179: case 216: case 217: case 218:
+        case 243: case 244: case 392: case 397: case 398: case 399:
+        case 421: case 422: case 446: case 447: case 458: case 459:
+        case 667: case 720: case 1711: case 1712: case 1713: case 1714:
+        case 1715: case 1719: case 1720: case 1721:
+            return Hazard::Spike;
+        // Rotating saw blades (the standard size variants).
+        case 88: case 89: case 98:
+            return Hazard::Saw;
+        // Animated monster / beast hazards and animated pit.
+        case 918: case 919: case 1327: case 1328:
+            return Hazard::Animated;
+        default:
+            return Hazard::None;
+    }
+}
+
 inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock, bool standardBlock) {
     if (spike) return Hazard::Spike;
     if (hazardousSlope) return Hazard::Slope;
@@ -174,7 +197,8 @@ private:
             return {Button::Jump, false};
         }
 
-        const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block ||
+        const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Saw ||
+            o.hazard == Hazard::Animated || o.hazard == Hazard::Block ||
             o.hazard == Hazard::Slope;
         const bool approaching = relevant && o.hazardDistance >= 0.f &&
             o.hazardDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
