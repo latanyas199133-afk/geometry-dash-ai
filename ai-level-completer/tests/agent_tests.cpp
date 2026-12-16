@@ -356,6 +356,14 @@ int main() {
     assert(std::abs(shortDeadEndRoute -
         (platformRouteScore(50.f, 24.f, 48.f) + 48.f)) < 0.01f);
 
+    // Swept jump-arc checks reject hazards intersecting the path, but do
+    // not reject hazards clearly above or below it. Lower-platform arcs are
+    // checked through their longer descending landing time as well.
+    assert(!jumpArcClearsHazard(60.f, 12.f, 40.f, 20.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
+    assert(jumpArcClearsHazard(60.f, 12.f, 70.f, 12.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
+    assert(jumpArcClearsHazard(60.f, 12.f, -50.f, 8.f, 30.f, 30.f, 300.f, 0.42f, 48.f, 0.f));
+    assert(!jumpArcClearsHazard(60.f, 12.f, 40.f, 20.f, 30.f, 30.f, 300.f, 0.42f, 48.f, -40.f));
+
     // Route-envelope checks: the target must overlap the predicted landing
     // interval; being close is not enough if the platform is too short or far.
     assert(std::abs(estimatedJumpRange(300.f) - 126.f) < 0.01f);
