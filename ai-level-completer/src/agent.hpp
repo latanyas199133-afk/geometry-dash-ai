@@ -62,9 +62,9 @@ public:
             case Mode::Ufo:
                 return ufoTap(o);
             case Mode::Ship:
-                return verticalCorridor(o, true);
+                return verticalCorridor(o);
             case Mode::Wave:
-                return verticalCorridor(o, false);
+                return verticalCorridor(o);
             case Mode::Ball:
                 return ballFlip(o);
         }
@@ -103,7 +103,7 @@ private:
         return {};
     }
 
-    Action verticalCorridor(Observation const& o, bool ship) {
+    Action verticalCorridor(Observation const& o) {
         if (o.safeHalfHeight <= 0.f) return {};
         const float low = o.safeCenterY - o.safeHalfHeight;
         const float high = o.safeCenterY + o.safeHalfHeight;
@@ -116,7 +116,7 @@ private:
         // translation in the game adapter.
         if (needRise) return {Button::Jump, true};
         if (needFall) return {Button::None, false};
-        return ship ? Action{Button::None, false} : Action{Button::None, false};
+        return {Button::None, false};
     }
 
     Action ballFlip(Observation const& o) {
