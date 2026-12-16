@@ -151,6 +151,16 @@ inline bool isPlatformJumpTarget(float heightDelta, bool hasSupport, float gapAf
         heightDelta >= -80.f && heightDelta <= 8.f;
 }
 
+// A candidate must be both a valid route transition and reachable under the
+// current approximate jump envelope before it is allowed into route ranking.
+inline bool isReachablePlatformJumpTarget(float distance, float heightDelta,
+        float width, bool hasSupport, float gapAfterSupport, float horizontalSpeed,
+        float flightTime, float jumpApex) {
+    return isPlatformJumpTarget(heightDelta, hasSupport, gapAfterSupport) &&
+        isPlatformLandingReachable(distance, heightDelta, width, horizontalSpeed,
+            flightTime, jumpApex);
+}
+
 // Known lethal object IDs from Geometry Dash's object catalogue. This is an
 // explicit allowlist: unknown IDs are deliberately not guessed to be deadly.
 inline Hazard classifyHazardObjectId(int id) {
