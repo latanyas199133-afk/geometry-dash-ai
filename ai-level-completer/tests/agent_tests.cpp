@@ -441,4 +441,58 @@ int main() {
     assert(ufo.decide(o).button == Button::Jump);
     o.playerY = 50.f;
     assert(ufo.decide(o).button == Button::None);
+
+    // Ball flips only at the surface toward which gravity currently pulls.
+    Agent normalGravityBall;
+    o = {};
+    o.mode = Mode::Ball;
+    o.hazard = Hazard::Floor;
+    o.hazardDistance = 20.f;
+    o.hazardWorldX = 300.f;
+    o.grounded = true;
+    o.gravityInverted = false;
+    assert(normalGravityBall.decide(o).button == Button::Jump);
+
+    // The same surface cannot cause repeated flips while it remains targeted.
+    assert(normalGravityBall.decide(o).button == Button::None);
+    // A distinct surface target can trigger the next flip.
+    o.hazardWorldX = 360.f;
+    assert(normalGravityBall.decide(o).button == Button::Jump);
+
+    Agent invertedGravityBall;
+    o = {};
+    o.mode = Mode::Ball;
+    o.hazard = Hazard::Ceiling;
+    o.hazardDistance = 20.f;
+    o.hazardWorldX = 420.f;
+    o.grounded = true;
+    o.gravityInverted = true;
+    assert(invertedGravityBall.decide(o).button == Button::Jump);
+
+    // A surface opposite the current gravity direction must not trigger.
+    Agent wrongSurfaceBall;
+    o.gravityInverted = false;
+    assert(wrongSurfaceBall.decide(o).button == Button::None);
+    o.hazard = Hazard::Floor;
+    o.hazardDistance = 80.f;
+    assert(wrongSurfaceBall.decide(o).button == Button::None);
+
+    // A flip latch is cleared after leaving the boundary, allowing a later
+    // contact with the same world-space surface to trigger again.
+    Agent returningBall;
+    o = {};
+    o.mode = Mode::Ball;
+    o.hazard = Hazard::Floor;
+    o.hazardDistance = 20.f;
+    o.hazardWorldX = 500.f;
+    o.grounded = true;
+    assert(returningBall.decide(o).button == Button::Jump);
+    o.hazardDistance = 80.f;
+    assert(returningBall.decide(o).button == Button::None);
+    o.hazardDistance = 20.f;
+    assert(returningBall.decide(o).button == Button::Jump);
+
+    // Retry clears transient Ball state.
+    returningBall.resetEpisode();
+    assert(returningBall.decide(o).button == Button::Jump);
 }
