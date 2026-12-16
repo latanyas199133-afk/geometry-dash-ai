@@ -58,6 +58,7 @@ namespace ai_level_completer {
         float nextDistance = 100000.f;
         float bottomDelta = 0.f;
         float topDelta = 0.f;
+        float worldX = 0.f;
     };
 
     struct PlatformTarget {
@@ -159,6 +160,7 @@ namespace ai_level_completer {
                 nearest.kind = kind;
                 nearest.bottomDelta = bottomDelta;
                 nearest.topDelta = topDelta;
+                nearest.worldX = rect.origin.x;
             } else if (dx < nearest.nextDistance) {
                 nearest.nextDistance = dx;
             }
@@ -222,6 +224,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.nextHazardDistance = target.nextDistance;
         observation.hazardGeometryValid = target.object != nullptr;
+        observation.hazardWorldX = target.worldX;
         observation.hazardBottomDelta = target.bottomDelta;
         observation.hazardTopDelta = target.topDelta;
         const auto platform = nextPlatform(
