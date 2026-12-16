@@ -4,6 +4,45 @@
 int main() {
     using namespace ailc;
 
+    // The first orb pass supports only ordinary jump-activated orb IDs.
+    assert(isSupportedOrbObjectId(36));
+    assert(isSupportedOrbObjectId(141));
+    assert(isSupportedOrbObjectId(1332));
+    assert(isSupportedOrbObjectId(84));
+    assert(isSupportedOrbObjectId(1022));
+    assert(isSupportedOrbObjectId(1333));
+    assert(!isSupportedOrbObjectId(0));
+    assert(!isSupportedOrbObjectId(1704));
+
+    // Orb contact creates exactly one fresh tap per object identity. A new
+    // orb can trigger immediately, and retry clears the latch.
+    Agent orbAgent;
+    Observation orbObservation;
+    orbObservation.mode = Mode::Cube;
+    orbObservation.orbTouching = true;
+    orbObservation.orbIdentity = 101;
+    auto firstOrbTap = orbAgent.decide(orbObservation);
+    assert(firstOrbTap.button == Button::Jump && firstOrbTap.tap && !firstOrbTap.hold);
+    auto duplicateOrbTap = orbAgent.decide(orbObservation);
+    assert(duplicateOrbTap.button == Button::None && !duplicateOrbTap.tap);
+    orbObservation.orbIdentity = 102;
+    auto secondOrbTap = orbAgent.decide(orbObservation);
+    assert(secondOrbTap.button == Button::Jump && secondOrbTap.tap);
+    orbObservation.orbTouching = false;
+    assert(orbAgent.decide(orbObservation).button == Button::None);
+    orbObservation.orbTouching = true;
+    orbObservation.orbIdentity = 102;
+    assert(orbAgent.decide(orbObservation).tap);
+    orbAgent.resetEpisode();
+    assert(orbAgent.decide(orbObservation).tap);
+
+    Agent robotOrbAgent;
+    orbObservation.mode = Mode::Robot;
+    assert(robotOrbAgent.decide(orbObservation).tap);
+    Agent shipOrbAgent;
+    orbObservation.mode = Mode::Ship;
+    assert(!shipOrbAgent.decide(orbObservation).tap);
+
     // Auto-rated levels must remain untouched even when Auto-Play is enabled.
     assert(!shouldRunAgent(true, true));
     assert(!shouldRunAgent(true, false));
