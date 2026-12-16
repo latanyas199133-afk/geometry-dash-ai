@@ -39,10 +39,16 @@ int main() {
     o.horizontalSpeed = 300.f;
     assert(platformAgent.decide(o).button == Button::Jump);
 
-    // Do not jump merely because a same-height block is ahead.
+    // Jump across a real horizontal gap to a same-height platform.
     Agent levelPlatformAgent;
     o.platformHeightDelta = 0.f;
-    assert(levelPlatformAgent.decide(o).button == Button::None);
+    o.platformDistance = 35.f;
+    assert(levelPlatformAgent.decide(o).button == Button::Jump);
+
+    // Do not jump for a platform immediately adjacent to the player's feet.
+    Agent adjacentPlatformAgent;
+    o.platformDistance = 4.f;
+    assert(adjacentPlatformAgent.decide(o).button == Button::None);
 
     // A higher platform outside the takeoff window is not jumped at yet.
     Agent distantPlatformAgent;
