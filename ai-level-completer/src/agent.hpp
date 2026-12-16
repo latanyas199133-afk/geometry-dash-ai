@@ -55,6 +55,12 @@ struct Action {
 
 // Distance from the player's X coordinate to the near face of an obstacle.
 // This is the correct approach distance for deciding when to take off.
+// Auto-rated levels are designed to complete without player input.
+// Never let the autonomous controller interfere with them.
+inline bool shouldRunAgent(bool autoLevel, bool autoPlayEnabled) {
+    return autoPlayEnabled && !autoLevel;
+}
+
 inline float approachDistance(float playerX, float rectLeft) {
     return rectLeft - playerX;
 }
