@@ -170,7 +170,7 @@ namespace ai_level_completer {
         const float jumpFlightTime = player && player->m_isRobot
             ? 0.42f : g_brain.learnedJumpFlightTime;
         const float jumpApex = player && player->m_isRobot
-            ? 48.f : g_brain.learnedJumpApex;
+            ? 65.f : g_brain.learnedJumpApex;
 
         float supportRight = -100000.f;
         bool hasSupport = false;
