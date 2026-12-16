@@ -108,10 +108,7 @@ namespace ai_level_completer {
             const float gapAfterSupport = hasSupport
                 ? rect.origin.x - supportRight
                 : -100000.f;
-            const bool higherLanding = heightDelta > 8.f;
-            const bool gapLanding = hasSupport && gapAfterSupport > 24.f &&
-                heightDelta <= 8.f && heightDelta >= -80.f;
-            if (!higherLanding && !gapLanding) continue;
+            if (!ailc::isPlatformJumpTarget(heightDelta, hasSupport, gapAfterSupport)) continue;
 
             // Prefer close, broad, modest-height-change landing surfaces.
             const float score = ailc::platformRouteScore(dx, heightDelta, rect.size.width);
