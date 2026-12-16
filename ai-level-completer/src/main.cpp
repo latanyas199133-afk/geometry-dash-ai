@@ -28,7 +28,9 @@ namespace ai_level_completer {
 
             // Death totals are always retained. Timing adaptation is optional.
             if (Mod::get()->getSettingValue<bool>("learn-from-deaths") &&
-                player && collision && (collision->m_objectID == 8 || collision->m_slopeIsHazard)) {
+                player && collision &&
+                (collision->m_objectID == 8 || collision->m_slopeIsHazard ||
+                    collision->m_isInvisibleBlock)) {
                 if (player->getPositionX() >= collision->getPositionX()) {
                     agent.learnLateDeath();
                 } else {
@@ -48,6 +50,7 @@ namespace ai_level_completer {
 
     struct HazardTarget {
         GameObject* object = nullptr;
+        ailc::Hazard kind = ailc::Hazard::None;
         float distance = 100000.f;
     };
 
@@ -55,13 +58,19 @@ namespace ai_level_completer {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
 
-        // Use the actual collision rectangle's leading edge instead of the
-        // sprite origin. This makes approach timing less dependent on sprite
-        // centering and object width. Only known lethal spike/slope objects
-        // are considered until solid-block classification is verified.
+        // Detect only collision families with verified 2.2081 semantics:
+        // standard spikes, hazardous slopes, and invisible blocks.
+        // Generic solid blocks remain excluded until a reliable classifier exists.
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
-            if (!object || (object->m_objectID != 8 && !object->m_slopeIsHazard)) continue;
+            if (!object) continue;
+
+            const auto kind = ailc::classifyGroundHazard(
+                object->m_objectID == 8,
+                object->m_slopeIsHazard,
+                object->m_isInvisibleBlock
+            );
+            if (kind == ailc::Hazard::None) continue;
             if (object->m_isNoTouch || object->m_isPassable ||
                 object->m_isDecoration || object->m_isDecoration2) continue;
 
@@ -71,6 +80,7 @@ namespace ai_level_completer {
             if (dx < nearest.distance) {
                 nearest.distance = dx;
                 nearest.object = object;
+                nearest.kind = kind;
             }
         }
         return nearest;
@@ -129,13 +139,10 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
 
         const auto target = nextHazard(this, player->getPositionX());
-        auto* hazard = target.object;
         ailc::Observation observation;
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
-        observation.hazard = !hazard ? ailc::Hazard::None :
-            (hazard->m_slopeIsHazard && hazard->m_objectID != 8
-                ? ailc::Hazard::Slope : ailc::Hazard::Spike);
-        observation.hazardDistance = hazard ? target.distance : 10000.f;
+        observation.hazard = target.kind;
+        observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.horizontalSpeed = player->m_playerSpeed;
         observation.playerY = player->getPositionY();
         observation.verticalVelocity = static_cast<float>(player->m_yVelocity);
