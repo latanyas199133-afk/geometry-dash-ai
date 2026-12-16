@@ -161,9 +161,10 @@ private:
         // Hold Cube jump only across one deliberately identified tight
         // obstacle pair. Release as soon as the follow-up hazard is cleared.
         if (o.mode == Mode::Cube && m_cubeChainActive) {
-            // Once the follow-up obstacle becomes the nearest hazard, its own
-            // distance is the one that must cross the player's trailing edge.
-            if (o.hazardDistance < -12.f) {
+            // The adapter drops hazards after they pass the player's trailing
+            // edge. If no valid target remains, the chain is over and jump must
+            // be released; otherwise a held input could persist indefinitely.
+            if (!o.hazardGeometryValid || o.hazardDistance < -12.f) {
                 m_cubeChainActive = false;
                 return {};
             }
