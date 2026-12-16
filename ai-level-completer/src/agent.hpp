@@ -1,0 +1,131 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace ailc {
+
+// Engine-independent decision core. The Geode adapter supplies observations;
+// this layer never calls an online service and is deterministic for a given
+// observation and learned parameter set.
+enum class Mode : std::uint8_t { Cube, Ship, Ball, Ufo, Wave, Robot, Spider };
+enum class Hazard : std::uint8_t { None, Spike, Block, Ceiling, Floor, Gap, Unknown };
+enum class Button : std::uint8_t { None, Jump };
+
+struct Observation {
+    Mode mode = Mode::Cube;
+    Hazard hazard = Hazard::None;
+    float hazardDistance = 10000.f;
+    float playerY = 0.f;
+    float safeCenterY = 0.f;
+    float safeHalfHeight = 0.f;
+    float verticalVelocity = 0.f;
+    float horizontalSpeed = 0.f;
+    bool grounded = false;
+    bool alive = true;
+};
+
+struct Action {
+    Button button = Button::None;
+    bool hold = false;
+};
+
+struct LearnedTiming {
+    float takeoffLead = 48.f;
+    float correction = 0.f;
+    std::uint32_t deaths = 0;
+
+    void recordLateDeath() {
+        ++deaths;
+        correction = std::clamp(correction + 1.5f, -16.f, 20.f);
+    }
+    void recordEarlyDeath() {
+        ++deaths;
+        correction = std::clamp(correction - 1.0f, -16.f, 20.f);
+    }
+    float lead() const {
+        return std::clamp(takeoffLead + correction, 24.f, 90.f);
+    }
+};
+
+class Agent {
+public:
+    explicit Agent(LearnedTiming timing = {}) : m_timing(timing) {}
+
+    Action decide(Observation const& o) {
+        if (!o.alive) return {};
+        switch (o.mode) {
+            case Mode::Cube:
+            case Mode::Robot:
+            case Mode::Spider:
+                return groundJump(o);
+            case Mode::Ufo:
+                return ufoTap(o);
+            case Mode::Ship:
+                return verticalCorridor(o, true);
+            case Mode::Wave:
+                return verticalCorridor(o, false);
+            case Mode::Ball:
+                return ballFlip(o);
+        }
+        return {};
+    }
+
+    LearnedTiming const& timing() const { return m_timing; }
+    void learnLateDeath() { m_timing.recordLateDeath(); }
+    void learnEarlyDeath() { m_timing.recordEarlyDeath(); }
+
+private:
+    LearnedTiming m_timing;
+    bool m_jumpLatched = false;
+
+    Action groundJump(Observation const& o) {
+        const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block;
+        const bool shouldJump = relevant && o.grounded &&
+            o.hazardDistance >= 0.f && o.hazardDistance <= m_timing.lead();
+        if (shouldJump && !m_jumpLatched) {
+            m_jumpLatched = true;
+            return {Button::Jump, false};
+        }
+        if (!shouldJump) m_jumpLatched = false;
+        return {};
+    }
+
+    Action ufoTap(Observation const& o) {
+        // UFO is tap-driven; trigger on an approaching floor/ceiling/gap
+        // boundary only when the vertical position is outside the safe band.
+        if (o.safeHalfHeight <= 0.f || o.hazardDistance < 0.f ||
+            o.hazardDistance > std::max(30.f, o.horizontalSpeed * 0.12f)) return {};
+        const float low = o.safeCenterY - o.safeHalfHeight;
+        const float high = o.safeCenterY + o.safeHalfHeight;
+        if (o.playerY < low && o.verticalVelocity <= 0.f) return {Button::Jump, false};
+        if (o.playerY > high && o.verticalVelocity >= 0.f) return {Button::Jump, false};
+        return {};
+    }
+
+    Action verticalCorridor(Observation const& o, bool ship) {
+        if (o.safeHalfHeight <= 0.f) return {};
+        const float low = o.safeCenterY - o.safeHalfHeight;
+        const float high = o.safeCenterY + o.safeHalfHeight;
+        const float predictedY = o.playerY + o.verticalVelocity *
+            std::clamp(o.hazardDistance / std::max(1.f, o.horizontalSpeed), 0.f, 0.25f);
+        const bool needRise = predictedY < low;
+        const bool needFall = predictedY > high;
+        if (ship) return {Button::Jump, needRise};
+        // Wave changes vertical direction with each press/release. The adapter
+        // must translate this target into a controlled button edge.
+        return {Button::Jump, needRise};
+    }
+
+    Action ballFlip(Observation const& o) {
+        const bool nearBoundary = o.hazardDistance >= 0.f && o.hazardDistance <=
+            std::max(36.f, o.horizontalSpeed * 0.10f);
+        if (!nearBoundary) return {};
+        if ((o.hazard == Hazard::Floor && o.grounded) ||
+            (o.hazard == Hazard::Ceiling && o.playerY > o.safeCenterY))
+            return {Button::Jump, false};
+        return {};
+    }
+};
+
+} // namespace ailc
