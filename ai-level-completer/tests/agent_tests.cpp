@@ -170,6 +170,14 @@ int main() {
     o.platformDistance = 150.f;
     assert(distantPlatformAgent.decide(o).button == Button::None);
 
+    // Calibration accepts only ordinary jumps with a near-level landing.
+    assert(isUsableCubeJumpSample(0.42f, 126.f, 0.f, false));
+    assert(!isUsableCubeJumpSample(0.42f, 126.f, 0.f, true));
+    assert(!isUsableCubeJumpSample(0.42f, 126.f, 12.f, false));
+    assert(!isUsableCubeJumpSample(0.19f, 126.f, 0.f, false));
+    assert(!isUsableCubeJumpSample(0.42f, 30.f, 0.f, false));
+    assert(!isUsableCubeJumpSample(0.42f, 250.f, 0.f, false));
+
     // Route-envelope checks: the target must overlap the predicted landing
     // interval; being close is not enough if the platform is too short or far.
     assert(std::abs(estimatedJumpRange(300.f) - 126.f) < 0.01f);
