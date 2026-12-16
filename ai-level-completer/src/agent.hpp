@@ -404,6 +404,7 @@ private:
             o.hazardTopDelta >= -collisionMargin;
         if (!lethal || !overlapsPlayer || !o.grounded) {
             if (m_ballFlipLatched && (!lethal || !o.hazardGeometryValid ||
+                    o.hazard != m_latchedBallSurface ||
                     std::abs(o.hazardWorldX - m_latchedBallSurfaceX) > 0.5f)) {
                 m_ballFlipLatched = false;
                 m_latchedBallSurface = Hazard::None;
@@ -414,6 +415,7 @@ private:
         // Ball input reverses gravity. Latch the physical hazard target so
         // holding the same collision in the scan cannot flip gravity twice.
         const bool sameHazard = m_ballFlipLatched &&
+            o.hazard == m_latchedBallSurface &&
             std::abs(o.hazardWorldX - m_latchedBallSurfaceX) <= 0.5f;
         if (sameHazard) return {};
 
