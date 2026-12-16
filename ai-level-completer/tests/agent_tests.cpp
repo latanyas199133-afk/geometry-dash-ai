@@ -4,6 +4,12 @@
 int main() {
     using namespace ailc;
 
+    // Auto-rated levels must remain untouched even when Auto-Play is enabled.
+    assert(!shouldRunAgent(true, true));
+    assert(!shouldRunAgent(true, false));
+    assert(shouldRunAgent(false, true));
+    assert(!shouldRunAgent(false, false));
+
     // Approach distance measures to the obstacle's near face.
     assert(leadingEdgeDistance(100.f, 130.f, 24.f) == 54.f);
     assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
