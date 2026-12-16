@@ -46,7 +46,7 @@ inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisib
 }
 
 struct LearnedTiming {
-    float takeoffLead = 48.f;
+    float takeoffLead = 60.f;
     float correction = 0.f;
     std::uint32_t deaths = 0;
 
@@ -59,7 +59,14 @@ struct LearnedTiming {
         correction = std::clamp(correction - 1.0f, -16.f, 20.f);
     }
     float lead() const {
-        return std::clamp(takeoffLead + correction, 24.f, 90.f);
+        return std::clamp(takeoffLead + correction, 30.f, 100.f);
+    }
+
+    // Increase the reaction window at higher game speeds so the agent has
+    // enough frames to issue its tap before reaching the obstacle.
+    float leadForSpeed(float horizontalSpeed) const {
+        const float speedLead = std::max(60.f, std::max(0.f, horizontalSpeed) * 0.20f);
+        return std::clamp(std::max(lead(), speedLead), 60.f, 120.f);
     }
 };
 
@@ -98,7 +105,7 @@ private:
         const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block ||
             o.hazard == Hazard::Slope;
         const bool approaching = relevant && o.hazardDistance >= 0.f &&
-            o.hazardDistance <= m_timing.lead();
+            o.hazardDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
         if (approaching && o.grounded && !m_jumpLatched) {
             m_jumpLatched = true;
