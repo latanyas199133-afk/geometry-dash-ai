@@ -54,11 +54,22 @@ int main() {
     o.platformDistance = 35.f;
     assert(levelPlatformAgent.decide(o).button == Button::Jump);
 
-    // A lower platform is a drop target, not a reason to jump upward.
-    Agent lowerPlatformAgent;
+    // Jump across a gap to a lower platform when the drop is reachable.
+    Agent lowerGapAgent;
     o.platformHeightDelta = -60.f;
     o.platformDistance = 45.f;
-    assert(lowerPlatformAgent.decide(o).button == Button::None);
+    assert(lowerGapAgent.decide(o).button == Button::Jump);
+
+    // A nearby lower platform can be reached by simply running off and falling.
+    Agent lowerDropAgent;
+    o.platformDistance = 12.f;
+    assert(lowerDropAgent.decide(o).button == Button::None);
+
+    // An excessively low target is not treated as a reachable jump landing.
+    Agent deepDropAgent;
+    o.platformHeightDelta = -100.f;
+    o.platformDistance = 45.f;
+    assert(deepDropAgent.decide(o).button == Button::None);
 
     // Do not jump for a platform immediately adjacent to the player's feet.
     Agent adjacentPlatformAgent;
