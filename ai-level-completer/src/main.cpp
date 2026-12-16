@@ -64,7 +64,7 @@ namespace ai_level_completer {
     // Find the next ordinary solid block as a landing surface. This is kept
     // separate from lethal hazards: a platform is something to land ON, not
     // something the agent should automatically jump over.
-    static PlatformTarget nextPlatform(PlayLayer* layer, float playerX, float playerBottomY) {
+    static PlatformTarget nextPlatform(PlayLayer* layer, float playerRightX, float playerBottomY) {
         PlatformTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
@@ -72,11 +72,14 @@ namespace ai_level_completer {
             if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
                 object->m_isPassable || object->m_isDecoration || object->m_isDecoration2) continue;
             const auto rect = object->getObjectRect();
-            const float dx = ailc::approachDistance(playerX, rect.origin.x);
+            const float dx = ailc::approachDistance(playerRightX, rect.origin.x);
             const float top = rect.origin.y + rect.size.height;
             // Ignore platforms clearly below the player's current level; they
             // are not a step-up target. Keep the nearest viable top surface.
-            if (dx < -12.f || dx > 220.f || top <= playerBottomY + 8.f) continue;
+            const float heightDelta = top - playerBottomY;
+            const bool reachableHeight = heightDelta >= -28.f && heightDelta <= 64.f;
+            const bool requiresJump = dx > 8.f || heightDelta > 8.f;
+            if (dx < -12.f || dx > 220.f || !reachableHeight || !requiresJump) continue;
             if (dx < nearest.distance) {
                 nearest.distance = dx;
                 nearest.topY = top;
@@ -180,7 +183,9 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         const auto playerRect = player->getObjectRect();
         const float playerBottomY = playerRect.origin.y;
-        const auto platform = nextPlatform(this, player->getPositionX(), playerBottomY);
+        const auto platform = nextPlatform(
+            this, playerRect.origin.x + playerRect.size.width, playerBottomY
+        );
         observation.platformValid = platform.valid;
         observation.platformDistance = platform.distance;
         observation.platformHeightDelta = platform.topY - playerBottomY;
