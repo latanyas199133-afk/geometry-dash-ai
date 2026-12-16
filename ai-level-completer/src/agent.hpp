@@ -31,6 +31,7 @@ struct Observation {
     float horizontalSpeed = 0.f;
     // Estimated Cube jump flight duration, refined by successful landings.
     float jumpFlightTime = 0.42f;
+    float jumpApex = 48.f;
     bool grounded = false;
     bool alive = true;
     // Optional next-platform geometry supplied by the live game adapter.
@@ -81,16 +82,30 @@ inline bool isUsableCubeJumpSample(float duration, float horizontalTravel,
         std::abs(landingHeightDelta) <= 8.f;
 }
 
+inline float estimatedLandingTime(float heightDelta, float flightTime, float jumpApex) {
+    const float duration = std::clamp(flightTime, 0.20f, 0.80f);
+    const float apex = std::clamp(jumpApex, 12.f, 160.f);
+    if (heightDelta >= apex) return 0.f;
+    const float normalized = std::max(0.f, 1.f - heightDelta / apex);
+    return duration * 0.5f * (1.f + std::sqrt(normalized));
+}
+
+inline float estimatedLandingRange(float horizontalSpeed, float heightDelta,
+        float flightTime, float jumpApex) {
+    if (heightDelta >= std::clamp(jumpApex, 12.f, 160.f)) return 0.f;
+    const float time = estimatedLandingTime(heightDelta, flightTime, jumpApex);
+    return std::clamp(std::max(0.f, horizontalSpeed) * time, 48.f, 320.f);
+}
+
 inline bool isPlatformLandingReachable(float distance, float heightDelta,
-        float width, float horizontalSpeed, float flightTime = 0.42f) {
-    if (distance < 0.f || width < 12.f || heightDelta > 64.f || heightDelta < -80.f)
-        return false;
-    const float range = estimatedJumpRange(horizontalSpeed, flightTime);
+        float width, float horizontalSpeed, float flightTime = 0.42f,
+        float jumpApex = 48.f) {
+    if (distance < 0.f || width < 12.f || heightDelta > 64.f || heightDelta < -80.f ||
+        heightDelta >= std::clamp(jumpApex, 12.f, 160.f)) return false;
+    const float range = estimatedLandingRange(horizontalSpeed, heightDelta, flightTime, jumpApex);
     const float landingMin = range * 0.55f;
-    const float landingMax = range * 1.35f;
-    const float platformNear = distance;
-    const float platformFar = distance + width;
-    return platformFar >= landingMin && platformNear <= landingMax;
+    const float landingMax = range * 1.20f;
+    return distance + width >= landingMin && distance <= landingMax;
 }
 
 // Standard block object ID 1 is the ordinary cube block used as a physical
@@ -268,7 +283,7 @@ private:
             o.platformDistance >= 0.f &&
             o.platformDistance <= platformTakeoffWindow &&
             isPlatformLandingReachable(o.platformDistance, o.platformHeightDelta,
-                o.platformWidth, o.horizontalSpeed, o.jumpFlightTime);
+                o.platformWidth, o.horizontalSpeed, o.jumpFlightTime, o.jumpApex);
         if (platformJump && o.grounded && !m_platformLatched) {
             m_platformLatched = true;
             m_latchedPlatformX = o.platformWorldX;
