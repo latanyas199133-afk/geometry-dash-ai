@@ -4,6 +4,11 @@
 int main() {
     using namespace ailc;
 
+    // Collision-rectangle approach distance measures to the obstacle's edge.
+    assert(leadingEdgeDistance(100.f, 130.f, 24.f) == 54.f);
+    assert(leadingEdgeDistance(100.f, 130.f, -5.f) == 30.f);
+    assert(leadingEdgeDistance(100.f, 80.f, 20.f) == 0.f);
+
     // Cube: react to an approaching spike, but do not jump when it is far away.
     Agent cube;
     Observation o;
