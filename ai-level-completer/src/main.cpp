@@ -256,10 +256,10 @@ namespace ai_level_completer {
     }
 
     static bool isSupportedMode(PlayerObject* player) {
-        // Live control is intentionally restricted to Cube and Robot for now.
+        // Cube and Robot use ground-jump control. Ball uses gravity-flip
+        // control with verified 2.2081 upside-down state and hazard geometry.
         return player && !player->m_isShip && !player->m_isBird &&
-            !player->m_isBall && !player->m_isDart && !player->m_isSpider &&
-            !player->m_isSwing;
+            !player->m_isDart && !player->m_isSpider && !player->m_isSwing;
     }
 }
 
@@ -310,7 +310,8 @@ class $modify(AILCPlayLayer, PlayLayer) {
         const float playerFrontX = playerRect.origin.x + playerRect.size.width;
         const auto target = nextHazard(this, playerFrontX, playerBottomY);
         ailc::Observation observation;
-        observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
+        observation.mode = player->m_isBall ? ailc::Mode::Ball :
+            (player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube);
         observation.hazard = target.kind;
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.nextHazardDistance = target.nextDistance;
@@ -318,6 +319,8 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.hazardWorldX = target.worldX;
         observation.hazardBottomDelta = target.bottomDelta;
         observation.hazardTopDelta = target.topDelta;
+        observation.playerHeight = playerRect.size.height;
+        observation.gravityInverted = player->m_isUpsideDown;
         const auto platform = nextPlatform(
             this, playerRect.origin.x, playerRect.origin.x + playerRect.size.width, playerBottomY
         );
