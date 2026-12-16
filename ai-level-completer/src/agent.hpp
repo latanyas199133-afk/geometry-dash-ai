@@ -9,7 +9,7 @@ namespace ailc {
 // this layer never calls an online service and is deterministic for a given
 // observation and learned parameter set.
 enum class Mode : std::uint8_t { Cube, Ship, Ball, Ufo, Wave, Robot, Spider };
-enum class Hazard : std::uint8_t { None, Spike, Block, Ceiling, Floor, Gap, Unknown };
+enum class Hazard : std::uint8_t { None, Spike, Block, Slope, Ceiling, Floor, Gap, Unknown };
 enum class Button : std::uint8_t { None, Jump };
 
 struct Observation {
@@ -80,7 +80,8 @@ private:
     bool m_jumpLatched = false;
 
     Action groundJump(Observation const& o) {
-        const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block;
+        const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Block ||
+            o.hazard == Hazard::Slope;
         const bool approaching = relevant && o.hazardDistance >= 0.f &&
             o.hazardDistance <= m_timing.lead();
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
