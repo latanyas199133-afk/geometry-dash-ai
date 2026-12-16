@@ -58,9 +58,8 @@ namespace ai_level_completer {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
 
-        // Detect only collision families with verified 2.2081 semantics:
-        // standard spikes, hazardous slopes, and invisible blocks.
-        // Generic solid blocks remain excluded until a reliable classifier exists.
+        // Detect standard spikes, hazardous slopes, invisible blocks, and the
+        // standard physical block (object ID 1) used in early main levels.
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
             if (!object) continue;
@@ -68,14 +67,17 @@ namespace ai_level_completer {
             const auto kind = ailc::classifyGroundHazard(
                 object->m_objectID == 8,
                 object->m_slopeIsHazard,
-                object->m_isInvisibleBlock
+                object->m_isInvisibleBlock,
+                object->m_objectID == 1
             );
             if (kind == ailc::Hazard::None) continue;
             if (object->m_isNoTouch || object->m_isPassable ||
                 object->m_isDecoration || object->m_isDecoration2) continue;
 
             const auto rect = object->getObjectRect();
-            const float dx = ailc::leadingEdgeDistance(playerX, rect.origin.x, rect.size.width);
+            // Trigger from the near face, not the far edge; using the far edge
+            // delays takeoff by an entire block width and caused missed jumps.
+            const float dx = ailc::approachDistance(playerX, rect.origin.x);
             if (dx < -12.f || dx > 220.f) continue;
             if (dx < nearest.distance) {
                 nearest.distance = dx;
