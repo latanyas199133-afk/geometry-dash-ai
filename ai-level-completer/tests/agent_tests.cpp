@@ -128,7 +128,7 @@ int main() {
     auto chainContinue = chainedCube.decide(o);
     assert(chainContinue.button == Button::Jump);
     assert(chainContinue.hold);
-    o.nextHazardDistance = -15.f; // follow-up obstacle cleared
+    o.hazardDistance = -15.f; // follow-up obstacle cleared
     auto chainRelease = chainedCube.decide(o);
     assert(chainRelease.button == Button::None);
     assert(!chainRelease.hold);
