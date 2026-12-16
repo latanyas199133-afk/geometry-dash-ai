@@ -322,7 +322,9 @@ int main() {
     auto robotTakeoff = robotHoldAgent.decide(o);
     assert(robotTakeoff.button == Button::Jump);
     assert(robotTakeoff.hold);
-    // The hold remains asserted over subsequent frames, then releases.
+    // The takeoff frame counts as the first held frame. A 48-unit
+    // target requests five total held frames, not six.
+    int robotHeldFrames = 1;
     bool sawRobotHoldRelease = false;
     for (int i = 0; i < 12; ++i) {
         auto continuing = robotHoldAgent.decide(o);
@@ -332,8 +334,33 @@ int main() {
         }
         assert(continuing.button == Button::Jump);
         assert(continuing.hold);
+        ++robotHeldFrames;
     }
     assert(sawRobotHoldRelease);
+    assert(robotHeldFrames == 5);
+
+    // Hazard-triggered Robot jumps use the same exact hold-frame accounting.
+    Agent robotHazardHoldAgent;
+    o.platformValid = false;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.hazardGeometryValid = true;
+    o.hazardWorldX = 500.f;
+    auto robotHazardTakeoff = robotHazardHoldAgent.decide(o);
+    assert(robotHazardTakeoff.button == Button::Jump && robotHazardTakeoff.hold);
+    int robotHazardHeldFrames = 1;
+    bool sawRobotHazardRelease = false;
+    for (int i = 0; i < 12; ++i) {
+        auto continuing = robotHazardHoldAgent.decide(o);
+        if (continuing.button == Button::None) {
+            sawRobotHazardRelease = true;
+            break;
+        }
+        assert(continuing.button == Button::Jump && continuing.hold);
+        ++robotHazardHeldFrames;
+    }
+    assert(sawRobotHazardRelease);
+    assert(robotHazardHeldFrames == 5);
 
     // Cube jump chains hold across a close follow-up obstacle, then release.
     Agent chainedCube;
