@@ -25,7 +25,7 @@ jobs:
         with:
           path: ai-level-completer
           target: Android64
-          sdk: '5.0.0'
+          sdk: '5.11.2'
 
       - name: Upload installable Geode package
         uses: actions/upload-artifact@v4
