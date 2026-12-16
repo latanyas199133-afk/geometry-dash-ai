@@ -249,6 +249,37 @@ int main() {
     o.hazardWorldX = 180.f;
     assert(rapidHazards.decide(o).button == Button::Jump);
 
+    // Death/retry reset clears transient latches but preserves learned timing.
+    Agent retryAgent;
+    o = {};
+    o.mode = Mode::Cube;
+    o.grounded = true;
+    o.hazard = Hazard::Spike;
+    o.hazardDistance = 40.f;
+    o.hazardGeometryValid = true;
+    o.hazardWorldX = 250.f;
+    assert(retryAgent.decide(o).button == Button::Jump);
+    retryAgent.learnLateDeath();
+    const float learnedLeadBeforeReset = retryAgent.timing().lead();
+    retryAgent.resetEpisode();
+    assert(retryAgent.timing().lead() == learnedLeadBeforeReset);
+    assert(retryAgent.timing().deaths == 1);
+    // The same world-space obstacle must be actionable on the next attempt.
+    assert(retryAgent.decide(o).button == Button::Jump);
+
+    Agent robotRetryAgent;
+    o = {};
+    o.mode = Mode::Robot;
+    o.grounded = true;
+    o.platformValid = true;
+    o.platformDistance = 40.f;
+    o.platformHeightDelta = 48.f;
+    auto firstRobotJump = robotRetryAgent.decide(o);
+    assert(firstRobotJump.button == Button::Jump && firstRobotJump.hold);
+    robotRetryAgent.resetEpisode();
+    auto retryRobotJump = robotRetryAgent.decide(o);
+    assert(retryRobotJump.button == Button::Jump && retryRobotJump.hold);
+
     // The same hazard must not trigger repeated jumps while the player is airborne.
     Agent latchedCube;
     o.hazardDistance = 40.f;
