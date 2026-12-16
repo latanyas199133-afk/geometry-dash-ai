@@ -185,7 +185,7 @@ inline bool isReachablePlatformJumpTarget(float distance, float heightDelta,
 
 // Known lethal object IDs from Geometry Dash's object catalogue. This is an
 // explicit allowlist: unknown IDs are deliberately not guessed to be deadly.
-inline Hazard classifyHazardObjectId(int id) {
+inline constexpr Hazard classifyHazardObjectId(int id) {
     switch (id) {
         // Standard and alternate ground spikes / pit hazards.
         case 8: case 9: case 39: case 61: case 103: case 135:
@@ -219,6 +219,20 @@ inline Hazard classifyHazardObjectId(int id) {
             return Hazard::None;
     }
 }
+
+// Objects that can constrain a flying player's safe vertical lane. Unknown
+// IDs remain excluded; only ordinary solid blocks and recognized lethal
+// geometry participate in corridor bounds.
+inline constexpr bool isVerticalCorridorObstacle(
+        int objectId, bool slopeHazard, bool invisibleBlock) {
+    return objectId == 1 || classifyHazardObjectId(objectId) != Hazard::None ||
+        slopeHazard || invisibleBlock;
+}
+static_assert(isVerticalCorridorObstacle(1, false, false));
+static_assert(isVerticalCorridorObstacle(8, false, false));
+static_assert(isVerticalCorridorObstacle(363, false, false));
+static_assert(isVerticalCorridorObstacle(999999, true, false));
+static_assert(!isVerticalCorridorObstacle(999999, false, false));
 
 inline Hazard classifyGroundHazard(bool spike, bool hazardousSlope, bool invisibleBlock, bool standardBlock) {
     if (spike) return Hazard::Spike;
