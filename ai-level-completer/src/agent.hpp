@@ -111,17 +111,24 @@ public:
 private:
     LearnedTiming m_timing;
     bool m_jumpLatched = false;
+    bool m_platformLatched = false;
 
     Action groundJump(Observation const& o) {
         // Platforming is planned separately from hazard avoidance. A higher
         // block is a landing target: jump toward its top, rather than treating
         // every ordinary block as a wall to hop over.
+        // Keep a separate latch for landing-target jumps. Hazard state can
+        // disappear while the platform is still ahead, so it must not re-arm
+        // the same platform jump every grounded frame.
+        if (!o.platformValid || o.platformDistance <= 8.f) {
+            m_platformLatched = false;
+        }
         const bool platformJump = o.platformValid &&
             (o.platformHeightDelta > 8.f || o.platformDistance > 8.f) &&
             o.platformDistance >= 0.f &&
             o.platformDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
-        if (platformJump && o.grounded && !m_jumpLatched) {
-            m_jumpLatched = true;
+        if (platformJump && o.grounded && !m_platformLatched) {
+            m_platformLatched = true;
             return {Button::Jump, false};
         }
 
