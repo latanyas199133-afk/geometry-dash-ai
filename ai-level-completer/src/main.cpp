@@ -165,6 +165,13 @@ namespace ai_level_completer {
         float bestScore = 100000.f;
         if (!layer || !layer->m_objects) return best;
 
+        auto* player = layer->m_player1;
+        const float horizontalSpeed = player ? player->m_playerSpeed : 0.f;
+        const float jumpFlightTime = player && player->m_isRobot
+            ? 0.42f : g_brain.learnedJumpFlightTime;
+        const float jumpApex = player && player->m_isRobot
+            ? 48.f : g_brain.learnedJumpApex;
+
         float supportRight = -100000.f;
         bool hasSupport = false;
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
@@ -195,7 +202,9 @@ namespace ai_level_completer {
             const float gapAfterSupport = hasSupport
                 ? rect.origin.x - supportRight
                 : -100000.f;
-            if (!ailc::isPlatformJumpTarget(heightDelta, hasSupport, gapAfterSupport)) continue;
+            if (!ailc::isReachablePlatformJumpTarget(
+                    dx, heightDelta, rect.size.width, hasSupport, gapAfterSupport,
+                    horizontalSpeed, jumpFlightTime, jumpApex)) continue;
 
             // Prefer close, broad, modest-height-change landing surfaces.
             const float score = ailc::platformRouteScore(dx, heightDelta, rect.size.width);
