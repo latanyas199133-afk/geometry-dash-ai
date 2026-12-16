@@ -127,9 +127,16 @@ int main() {
     o.platformValid = true;
     o.platformDistance = 35.f;
     o.platformWorldX = 100.f;
+    o.platformWorldY = 20.f;
     o.platformHeightDelta = 20.f;
     assert(stackedPlatforms.decide(o).button == Button::Jump);
+    // The player's relative height changes in flight, but the same absolute
+    // landing target must not be mistaken for a new platform.
     o.platformHeightDelta = 48.f;
+    assert(stackedPlatforms.decide(o).button == Button::None);
+    // A genuinely stacked platform at the same X but a different world Y
+    // is a new target and must re-arm the next jump.
+    o.platformWorldY = 48.f;
     assert(stackedPlatforms.decide(o).button == Button::Jump);
 
     // Jump across a gap to a lower platform when the drop is reachable.
