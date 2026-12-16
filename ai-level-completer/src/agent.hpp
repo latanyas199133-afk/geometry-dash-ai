@@ -18,6 +18,10 @@ struct Observation {
     float hazardDistance = 10000.f;
     // Distance to the next distinct ground hazard after the nearest one.
     float nextHazardDistance = 10000.f;
+    // Hazard vertical bounds relative to the player's feet (world units).
+    float hazardBottomDelta = 0.f;
+    float hazardTopDelta = 0.f;
+    bool hazardGeometryValid = false;
     float playerY = 0.f;
     float safeCenterY = 0.f;
     float safeHalfHeight = 0.f;
@@ -200,7 +204,13 @@ private:
         const bool relevant = o.hazard == Hazard::Spike || o.hazard == Hazard::Saw ||
             o.hazard == Hazard::Animated || o.hazard == Hazard::Block ||
             o.hazard == Hazard::Slope;
-        const bool approaching = relevant && o.hazardDistance >= 0.f &&
+        // Ignore hazards whose vertical bounds are clearly outside the broad
+        // reachable band around the player's feet. The band deliberately
+        // includes room for a jump and a modest drop; it is a coarse gate,
+        // not a substitute for swept collision / jump-arc simulation.
+        const bool verticalRoute = !o.hazardGeometryValid ||
+            (o.hazardTopDelta >= -80.f && o.hazardBottomDelta <= 120.f);
+        const bool approaching = relevant && verticalRoute && o.hazardDistance >= 0.f &&
             o.hazardDistance <= m_timing.leadForSpeed(o.horizontalSpeed);
         if (!relevant || o.hazardDistance < -12.f) m_jumpLatched = false;
         if (approaching && o.grounded && !m_jumpLatched) {
