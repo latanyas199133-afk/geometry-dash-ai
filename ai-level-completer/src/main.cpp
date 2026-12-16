@@ -28,7 +28,7 @@ namespace ai_level_completer {
 
             // Death totals are always retained. Timing adaptation is optional.
             if (Mod::get()->getSettingValue<bool>("learn-from-deaths") &&
-                player && collision && collision->m_objectID == 8) {
+                player && collision && (collision->m_objectID == 8 || collision->m_slopeIsHazard)) {
                 if (player->getPositionX() >= collision->getPositionX()) {
                     agent.learnLateDeath();
                 } else {
@@ -46,7 +46,7 @@ namespace ai_level_completer {
 
     static Brain g_brain;
 
-    static GameObject* nextSpike(PlayLayer* layer, float playerX) {
+    static GameObject* nextHazard(PlayLayer* layer, float playerX) {
         if (!layer || !layer->m_objects) return nullptr;
 
         GameObject* nearest = nullptr;
@@ -54,7 +54,7 @@ namespace ai_level_completer {
         // GJBaseGameLayer::m_objects is a cocos2d::CCArray*, not a std::vector.
         for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
             auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
-            if (!object || object->m_objectID != 8) continue;
+            if (!object || (object->m_objectID != 8 && !object->m_slopeIsHazard)) continue;
 
             const float dx = object->getPositionX() - playerX;
             if (dx < -12.f || dx > 220.f) continue;
@@ -118,10 +118,12 @@ class $modify(AILCPlayLayer, PlayLayer) {
             g_brain.jumpPressedThisFrame = false;
         }
 
-        auto* spike = nextSpike(this, player->getPositionX());
+        auto* spike = nextHazard(this, player->getPositionX());
         ailc::Observation observation;
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
-        observation.hazard = spike ? ailc::Hazard::Spike : ailc::Hazard::None;
+        observation.hazard = !spike ? ailc::Hazard::None :
+            (spike->m_slopeIsHazard && spike->m_objectID != 8
+                ? ailc::Hazard::Slope : ailc::Hazard::Spike);
         observation.hazardDistance = spike
             ? spike->getPositionX() - player->getPositionX()
             : 10000.f;
