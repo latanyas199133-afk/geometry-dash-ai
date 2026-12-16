@@ -56,6 +56,8 @@ namespace ai_level_completer {
         ailc::Hazard kind = ailc::Hazard::None;
         float distance = 100000.f;
         float nextDistance = 100000.f;
+        float bottomDelta = 0.f;
+        float topDelta = 0.f;
     };
 
     struct PlatformTarget {
@@ -99,7 +101,7 @@ namespace ai_level_completer {
         return best;
     }
 
-    static HazardTarget nextHazard(PlayLayer* layer, float playerX) {
+    static HazardTarget nextHazard(PlayLayer* layer, float playerX, float playerBottomY) {
         HazardTarget nearest;
         if (!layer || !layer->m_objects) return nearest;
 
@@ -123,11 +125,18 @@ namespace ai_level_completer {
             // delays takeoff by an entire block width and caused missed jumps.
             const float dx = ailc::approachDistance(playerX, rect.origin.x);
             if (dx < -12.f || dx > 220.f) continue;
+            const float bottomDelta = rect.origin.y - playerBottomY;
+            const float topDelta = bottomDelta + rect.size.height;
+            // Discard objects far above or below the player's broad reachable
+            // vertical band before they can become the nearest hazard target.
+            if (topDelta < -80.f || bottomDelta > 120.f) continue;
             if (dx < nearest.distance) {
                 nearest.nextDistance = nearest.distance;
                 nearest.distance = dx;
                 nearest.object = object;
                 nearest.kind = kind;
+                nearest.bottomDelta = bottomDelta;
+                nearest.topDelta = topDelta;
             } else if (dx < nearest.nextDistance) {
                 nearest.nextDistance = dx;
             }
@@ -181,14 +190,17 @@ class $modify(AILCPlayLayer, PlayLayer) {
             return;
         }
 
-        const auto target = nextHazard(this, player->getPositionX());
+        const auto playerRect = player->getObjectRect();
+        const float playerBottomY = playerRect.origin.y;
+        const auto target = nextHazard(this, player->getPositionX(), playerBottomY);
         ailc::Observation observation;
         observation.mode = player->m_isRobot ? ailc::Mode::Robot : ailc::Mode::Cube;
         observation.hazard = target.kind;
         observation.hazardDistance = target.object ? target.distance : 10000.f;
         observation.nextHazardDistance = target.nextDistance;
-        const auto playerRect = player->getObjectRect();
-        const float playerBottomY = playerRect.origin.y;
+        observation.hazardGeometryValid = target.object != nullptr;
+        observation.hazardBottomDelta = target.bottomDelta;
+        observation.hazardTopDelta = target.topDelta;
         const auto platform = nextPlatform(
             this, playerRect.origin.x + playerRect.size.width, playerBottomY
         );
