@@ -349,8 +349,10 @@ namespace ai_level_completer {
 
             for (unsigned int i = 0; i < layer->m_objects->count(); ++i) {
                 auto* object = static_cast<GameObject*>(layer->m_objects->objectAtIndex(i));
-                if (!object || object->m_objectID != 1 || object->m_isNoTouch ||
-                    object->m_isPassable || object->m_isDecoration || object->m_isDecoration2)
+                if (!object || !ailc::isVerticalCorridorObstacle(
+                        object->m_objectID, object->m_slopeIsHazard, object->m_isInvisibleBlock) ||
+                    object->m_isNoTouch || object->m_isPassable ||
+                    object->m_isDecoration || object->m_isDecoration2)
                     continue;
 
                 const auto rect = object->getObjectRect();
