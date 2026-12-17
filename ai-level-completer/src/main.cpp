@@ -3,6 +3,8 @@
 #include "agent.hpp"
 
 #include <algorithm>
+#include <array>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -17,6 +19,14 @@ namespace ai_level_completer {
         int deaths = 0;
         float learnedJumpFlightTime = 0.42f;
         float learnedJumpApex = 48.f;
+        std::array<int, 9> routeSuccesses{};
+        std::array<int, 9> routeFailures{};
+        bool routePending = false;
+        bool routeAirborne = false;
+        int pendingRouteBucket = -1;
+        float pendingRouteX = 0.f;
+        float pendingRouteY = 0.f;
+        float pendingRouteWidth = 0.f;
 
         bool cubeJumpPending = false;
         bool measuringCubeJump = false;
@@ -40,6 +50,15 @@ namespace ai_level_completer {
             learnedJumpApex = std::clamp(
                 Mod::get()->getSavedValue<float>("cube_jump_apex", 48.f), 12.f, 160.f
             );
+            for (int i = 0; i < 9; ++i) {
+                routeSuccesses[i] = std::clamp(
+                    Mod::get()->getSavedValue<int>("route_success_" + std::to_string(i), 0), 0, 1000);
+                routeFailures[i] = std::clamp(
+                    Mod::get()->getSavedValue<int>("route_failure_" + std::to_string(i), 0), 0, 1000);
+            }
+            routePending = false;
+            routeAirborne = false;
+            pendingRouteBucket = -1;
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -52,7 +71,44 @@ namespace ai_level_completer {
             orbTapPhase = 0;
         }
 
+        void recordRouteOutcome(bool success) {
+            if (!routePending || pendingRouteBucket < 0 || pendingRouteBucket >= 9) return;
+            auto& count = success ? routeSuccesses[pendingRouteBucket] : routeFailures[pendingRouteBucket];
+            count = std::min(1000, count + 1);
+            const auto suffix = std::to_string(pendingRouteBucket);
+            Mod::get()->setSavedValue<int>(std::string(success ? "route_success_" : "route_failure_") + suffix, count);
+            routePending = false;
+            routeAirborne = false;
+            pendingRouteBucket = -1;
+        }
+
+        float routeAdjustment(float distance, float heightDelta) const {
+            const int bucket = ailc::platformRouteBucket(distance, heightDelta);
+            return ailc::platformRouteLearningAdjustment(routeSuccesses[bucket], routeFailures[bucket]);
+        }
+
+        void beginRoute(float x, float y, float width, float distance, float heightDelta) {
+            if (routePending) recordRouteOutcome(false);
+            routePending = true;
+            routeAirborne = false;
+            pendingRouteBucket = ailc::platformRouteBucket(distance, heightDelta);
+            pendingRouteX = x;
+            pendingRouteY = y;
+            pendingRouteWidth = width;
+        }
+
+        void observeRouteLanding(bool grounded, float playerLeft, float playerRight, float playerBottom) {
+            if (!routePending) return;
+            if (!grounded) { routeAirborne = true; return; }
+            if (!routeAirborne) return;
+            const bool horizontalOverlap = playerRight > pendingRouteX - 2.f &&
+                playerLeft < pendingRouteX + pendingRouteWidth + 2.f;
+            const bool verticalMatch = std::abs(playerBottom - pendingRouteY) <= 12.f;
+            recordRouteOutcome(horizontalOverlap && verticalMatch);
+        }
+
         void recordDeath(PlayerObject* player, GameObject* collision) {
+            if (routePending) recordRouteOutcome(false);
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -319,7 +375,8 @@ namespace ai_level_completer {
                 candidate.width,
                 hasReachableSuccessor,
                 bestSuccessorScore
-            );
+            ) + g_brain.routeAdjustment(candidate.distance,
+                candidate.topY - playerBottomY);
             if (routeScore < bestScore) {
                 bestScore = routeScore;
                 best.distance = candidate.distance;
@@ -599,6 +656,12 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.orbIdentity = reinterpret_cast<std::uintptr_t>(touchingOrb);
 
         const auto action = g_brain.agent.decide(observation);
+        if (action.routeJump && observation.grounded) {
+            g_brain.beginRoute(platform.worldX, platform.topY, platform.width,
+                platform.distance, observation.platformHeightDelta);
+        }
+        g_brain.observeRouteLanding(observation.grounded, playerRect.origin.x,
+            playerRect.origin.x + playerRect.size.width, playerRect.origin.y);
         bool wantsJump = action.button == ailc::Button::Jump;
         bool orbTapActive = g_brain.orbTapPhase != 0 || action.tap;
         if (g_brain.orbTapPhase == 1) {
