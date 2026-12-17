@@ -489,7 +489,7 @@ private:
                     ? std::clamp(static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10)
                     : 0;
                 m_robotHoldFramesRemaining = std::max(0, holdFrames - 1);
-                return {Button::Jump, holdFrames > 0};
+                return {Button::Jump, holdFrames > 0, false, true};
             }
             return {Button::Jump, false, false, true};
         }
