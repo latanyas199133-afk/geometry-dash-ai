@@ -229,6 +229,12 @@ inline bool isNewPlatformTarget(bool latched, float latchedX, float latchedY,
         std::abs(currentY - latchedY) > 0.5f);
 }
 
+// Cancel an intended platform route if the player never actually takes off.
+// This prevents a later unrelated jump from being scored against stale data.
+inline bool platformRouteTakeoffExpired(float elapsed, float timeout = 0.18f) {
+    return elapsed > timeout;
+}
+
 // A platform route is useful only when it is a higher landing or a
 // same/lower landing across a real gap from the current support block.
 inline bool isPlatformJumpTarget(float heightDelta, bool hasSupport, float gapAfterSupport) {
