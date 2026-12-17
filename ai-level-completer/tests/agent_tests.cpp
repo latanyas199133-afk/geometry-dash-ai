@@ -98,6 +98,16 @@ int main() {
     assert(platformRouteScore(40.f, 0.f, 80.f) < platformRouteScore(40.f, 0.f, 16.f));
     assert(platformRouteScore(40.f, 0.f, 40.f) < platformRouteScore(40.f, -80.f, 40.f));
 
+    // Route learning distinguishes upward, level, and downward transitions.
+    assert(platformRouteBucket(40.f, -20.f) == 0);
+    assert(platformRouteBucket(100.f, 0.f) == 4);
+    assert(platformRouteBucket(180.f, 24.f) == 8);
+    assert(platformRouteLearningAdjustment(0, 0) == 0.f);
+    assert(platformRouteLearningAdjustment(0, 1) > 0.f);
+    assert(platformRouteLearningAdjustment(1, 0) < 0.f);
+    assert(platformRouteLearningAdjustment(0, 100) == 36.f);
+    assert(platformRouteLearningAdjustment(100, 0) == -12.f);
+
     // Height-aware jump trajectories: higher landings happen earlier,
     // lower landings later, and platforms at/above the apex are unreachable.
     const float levelTime = estimatedLandingTime(0.f, 0.42f, 48.f);
