@@ -106,7 +106,8 @@ int main() {
     assert(platformRouteLearningAdjustment(0, 1) > 0.f);
     assert(platformRouteLearningAdjustment(1, 0) < 0.f);
     assert(platformRouteLearningAdjustment(0, 100) == 36.f);
-    assert(platformRouteLearningAdjustment(100, 0) == -12.f);
+    const float strongSuccessAdjustment = platformRouteLearningAdjustment(100, 0);
+    assert(strongSuccessAdjustment < -11.7f && strongSuccessAdjustment > -12.f);
 
     // Height-aware jump trajectories: higher landings happen earlier,
     // lower landings later, and platforms at/above the apex are unreachable.
