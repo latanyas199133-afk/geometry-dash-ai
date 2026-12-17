@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -330,8 +331,7 @@ namespace ai_level_completer {
 
             candidates.push_back({
                 dx, top, rect.size.width, rect.origin.x,
-                ailc::platformRouteScore(dx, heightDelta, rect.size.width) +
-                    g_brain.routeScoreAdjustment(heightDelta)
+                ailc::platformRouteScore(dx, heightDelta, rect.size.width)
             });
         }
 
