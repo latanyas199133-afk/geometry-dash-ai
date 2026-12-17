@@ -26,6 +26,7 @@ namespace ai_level_completer {
         float pendingRouteX = 0.f;
         float pendingRouteY = 0.f;
         float pendingRouteWidth = 0.f;
+        float pendingRouteWaitTime = 0.f;
 
         bool cubeJumpPending = false;
         bool measuringCubeJump = false;
@@ -61,6 +62,7 @@ namespace ai_level_completer {
             pendingRoute = -1;
             pendingRouteAirborne = false;
             pendingRouteX = pendingRouteY = pendingRouteWidth = 0.f;
+            pendingRouteWaitTime = 0.f;
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -103,16 +105,30 @@ namespace ai_level_completer {
             );
             pendingRoute = -1;
             pendingRouteAirborne = false;
+            pendingRouteWaitTime = 0.f;
         }
 
         void observePlatformRoute(bool grounded, float playerLeftX,
-                float playerRightX, float playerBottomY) {
+                float playerRightX, float playerBottomY, float dt) {
             if (pendingRoute < 0) return;
-            if (!grounded) {
-                pendingRouteAirborne = true;
+            if (!pendingRouteAirborne) {
+                if (!grounded) {
+                    pendingRouteAirborne = true;
+                    pendingRouteWaitTime = 0.f;
+                    return;
+                }
+                pendingRouteWaitTime += std::clamp(dt, 0.f, 0.10f);
+                if (ailc::platformRouteTakeoffExpired(pendingRouteWaitTime)) {
+                    // No takeoff was observed: cancel rather than attributing
+                    // a later hazard jump or death to this stale platform.
+                    pendingRoute = -1;
+                    pendingRouteAirborne = false;
+                    pendingRouteWaitTime = 0.f;
+                    pendingRouteX = pendingRouteY = pendingRouteWidth = 0.f;
+                }
                 return;
             }
-            if (!pendingRouteAirborne) return;
+            if (!grounded) return;
             const bool horizontalOverlap = playerRightX > pendingRouteX &&
                 playerLeftX < pendingRouteX + pendingRouteWidth;
             const bool verticalMatch = std::abs(playerBottomY - pendingRouteY) <= 10.f;
@@ -120,7 +136,17 @@ namespace ai_level_completer {
         }
 
         void recordDeath(PlayerObject* player, GameObject* collision) {
-            if (pendingRoute >= 0) finishPlatformRoute(false);
+            if (pendingRoute >= 0) {
+                if (pendingRouteAirborne) {
+                    finishPlatformRoute(false);
+                } else {
+                    // A death before observed takeoff is not evidence that
+                    // the selected landing route itself failed.
+                    pendingRoute = -1;
+                    pendingRouteAirborne = false;
+                    pendingRouteWaitTime = 0.f;
+                }
+            }
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -615,7 +641,7 @@ class $modify(AILCPlayLayer, PlayLayer) {
         const auto playerRect = player->getObjectRect();
         g_brain.observePlatformRoute(player->m_isOnGround,
             playerRect.origin.x, playerRect.origin.x + playerRect.size.width,
-            playerRect.origin.y);
+            playerRect.origin.y, dt);
         if (!player->m_isRobot && !player->m_isBall) {
             g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), player->getPositionY(), dt);
         }
