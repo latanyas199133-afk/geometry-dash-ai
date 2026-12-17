@@ -255,7 +255,9 @@ int main() {
     Agent levelPlatformAgent;
     o.platformHeightDelta = 0.f;
     o.platformDistance = 35.f;
-    assert(levelPlatformAgent.decide(o).button == Button::Jump);
+    auto levelPlatformAction = levelPlatformAgent.decide(o);
+    assert(levelPlatformAction.button == Button::Jump);
+    assert(levelPlatformAction.platformJump);
     // The same still-visible platform must not trigger another grounded jump.
     assert(levelPlatformAgent.decide(o).button == Button::None);
     // Once the target is adjacent, the latch rearms for the next platform.
@@ -495,7 +497,9 @@ int main() {
     o.grounded = true;
     o.hazard = Hazard::Spike;
     o.hazardDistance = 40.f;
-    assert(cube.decide(o).button == Button::Jump);
+    auto cubeHazardAction = cube.decide(o);
+    assert(cubeHazardAction.button == Button::Jump);
+    assert(!cubeHazardAction.platformJump);
 
     // Hazardous slopes and verified invisible blocks use the ground-jump policy.
     Agent slopeAgent;
