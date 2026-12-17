@@ -59,7 +59,25 @@ struct Action {
     bool hold = false;
     // Request a fresh one-update press edge rather than a sustained input.
     bool tap = false;
+    // True only when this action initiates a planned platform-to-platform jump.
+    bool routeJump = false;
 };
+
+// Coarse route classes let the offline agent remember which transition types
+// have actually worked, without binding its memory to transient object pointers.
+inline int platformRouteBucket(float distance, float heightDelta) {
+    const int heightClass = heightDelta < -8.f ? 0 : (heightDelta > 8.f ? 2 : 1);
+    const int distanceClass = distance < 80.f ? 0 : (distance < 150.f ? 1 : 2);
+    return heightClass * 3 + distanceClass;
+}
+
+inline float platformRouteLearningAdjustment(int successes, int failures) {
+    const int safeSuccesses = std::max(0, successes);
+    const int safeFailures = std::max(0, failures);
+    const float evidence = static_cast<float>(safeSuccesses + safeFailures + 2);
+    return std::clamp((safeFailures * 48.f - safeSuccesses * 12.f) / evidence,
+        -12.f, 36.f);
+}
 
 // Distance from the player's X coordinate to the near face of an obstacle.
 // This is the correct approach distance for deciding when to take off.
@@ -487,9 +505,9 @@ private:
                     ? std::clamp(static_cast<int>(std::ceil((o.platformHeightDelta - 8.f) / 8.f)), 1, 10)
                     : 0;
                 m_robotHoldFramesRemaining = std::max(0, holdFrames - 1);
-                return {Button::Jump, holdFrames > 0};
+                return {Button::Jump, holdFrames > 0, false, true};
             }
-            return {Button::Jump, false};
+            return {Button::Jump, false, false, true};
         }
 
         if (isNewHazardTarget(m_jumpLatched, m_latchedHazardX,
