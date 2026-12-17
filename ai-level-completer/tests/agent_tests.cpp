@@ -288,6 +288,14 @@ int main() {
     assert(isNewPlatformTarget(true, 100.f, 20.f, true, 180.f, 20.f));
     assert(isNewPlatformTarget(true, 100.f, 20.f, false, 0.f, 0.f));
 
+    // A planned platform jump that never takes off must expire rather than
+    // being attributed to a later unrelated jump.
+    assert(!platformRouteTakeoffExpired(0.f));
+    assert(!platformRouteTakeoffExpired(0.179f));
+    assert(!platformRouteTakeoffExpired(0.18f));
+    assert(platformRouteTakeoffExpired(0.181f));
+    assert(!platformRouteTakeoffExpired(-0.1f));
+
     // Two vertically stacked landing targets can share the same X.
     // A height change must still re-arm the next platform jump.
     Agent stackedPlatforms;
