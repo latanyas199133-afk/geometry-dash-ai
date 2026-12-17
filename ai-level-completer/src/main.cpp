@@ -3,6 +3,7 @@
 #include "agent.hpp"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 using namespace geode::prelude;
@@ -17,6 +18,13 @@ namespace ai_level_completer {
         int deaths = 0;
         float learnedJumpFlightTime = 0.42f;
         float learnedJumpApex = 48.f;
+        std::array<int, 3> routeSuccesses{};
+        std::array<int, 3> routeFailures{};
+        int pendingRoute = -1;
+        bool pendingRouteAirborne = false;
+        float pendingRouteX = 0.f;
+        float pendingRouteY = 0.f;
+        float pendingRouteWidth = 0.f;
 
         bool cubeJumpPending = false;
         bool measuringCubeJump = false;
@@ -40,6 +48,18 @@ namespace ai_level_completer {
             learnedJumpApex = std::clamp(
                 Mod::get()->getSavedValue<float>("cube_jump_apex", 48.f), 12.f, 160.f
             );
+            for (int i = 0; i < 3; ++i) {
+                const auto suffix = std::to_string(i);
+                routeSuccesses[i] = std::clamp(
+                    Mod::get()->getSavedValue<int>("route_success_" + suffix, 0), 0, 100000
+                );
+                routeFailures[i] = std::clamp(
+                    Mod::get()->getSavedValue<int>("route_failure_" + suffix, 0), 0, 100000
+                );
+            }
+            pendingRoute = -1;
+            pendingRouteAirborne = false;
+            pendingRouteX = pendingRouteY = pendingRouteWidth = 0.f;
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -52,7 +72,54 @@ namespace ai_level_completer {
             orbTapPhase = 0;
         }
 
+        static int routeClass(float heightDelta) {
+            return heightDelta > 8.f ? 0 : (heightDelta < -8.f ? 2 : 1);
+        }
+
+        float routeScoreAdjustment(float heightDelta) const {
+            const int index = routeClass(heightDelta);
+            const float successes = static_cast<float>(routeSuccesses[index]);
+            const float failures = static_cast<float>(routeFailures[index]);
+            const float confidence = (successes + 1.f) / (successes + failures + 2.f);
+            return std::clamp((0.5f - confidence) * 24.f, -12.f, 12.f);
+        }
+
+        void beginPlatformRoute(float targetX, float targetY, float width, float heightDelta) {
+            pendingRoute = routeClass(heightDelta);
+            pendingRouteAirborne = false;
+            pendingRouteX = targetX;
+            pendingRouteY = targetY;
+            pendingRouteWidth = std::max(0.f, width);
+        }
+
+        void finishPlatformRoute(bool success) {
+            if (pendingRoute < 0 || pendingRoute >= 3) return;
+            auto& count = success ? routeSuccesses[pendingRoute] : routeFailures[pendingRoute];
+            count = std::min(100000, count + 1);
+            const auto suffix = std::to_string(pendingRoute);
+            Mod::get()->setSavedValue<int>(
+                (success ? "route_success_" : "route_failure_") + suffix, count
+            );
+            pendingRoute = -1;
+            pendingRouteAirborne = false;
+        }
+
+        void observePlatformRoute(bool grounded, float playerLeftX,
+                float playerRightX, float playerBottomY) {
+            if (pendingRoute < 0) return;
+            if (!grounded) {
+                pendingRouteAirborne = true;
+                return;
+            }
+            if (!pendingRouteAirborne) return;
+            const bool horizontalOverlap = playerRightX > pendingRouteX &&
+                playerLeftX < pendingRouteX + pendingRouteWidth;
+            const bool verticalMatch = std::abs(playerBottomY - pendingRouteY) <= 10.f;
+            finishPlatformRoute(horizontalOverlap && verticalMatch);
+        }
+
         void recordDeath(PlayerObject* player, GameObject* collision) {
+            if (pendingRoute >= 0) finishPlatformRoute(false);
             cubeJumpPending = false;
             measuringCubeJump = false;
             cubeJumpElapsed = 0.f;
@@ -263,7 +330,8 @@ namespace ai_level_completer {
 
             candidates.push_back({
                 dx, top, rect.size.width, rect.origin.x,
-                ailc::platformRouteScore(dx, heightDelta, rect.size.width)
+                ailc::platformRouteScore(dx, heightDelta, rect.size.width) +
+                    g_brain.routeScoreAdjustment(heightDelta)
             });
         }
 
@@ -313,13 +381,14 @@ namespace ai_level_completer {
                         rect.size.width));
             }
 
+            const float heightDelta = candidate.topY - playerBottomY;
             const float routeScore = ailc::platformRouteScoreWithLookahead(
                 candidate.distance,
-                candidate.topY - playerBottomY,
+                heightDelta,
                 candidate.width,
                 hasReachableSuccessor,
                 bestSuccessorScore
-            );
+            ) + g_brain.routeScoreAdjustment(heightDelta);
             if (routeScore < bestScore) {
                 bestScore = routeScore;
                 best.distance = candidate.distance;
@@ -544,6 +613,9 @@ class $modify(AILCPlayLayer, PlayLayer) {
         }
 
         const auto playerRect = player->getObjectRect();
+        g_brain.observePlatformRoute(player->m_isOnGround,
+            playerRect.origin.x, playerRect.origin.x + playerRect.size.width,
+            playerRect.origin.y);
         if (!player->m_isRobot && !player->m_isBall) {
             g_brain.observeCubeJump(player->m_isOnGround, player->getPositionX(), player->getPositionY(), dt);
         }
@@ -599,6 +671,10 @@ class $modify(AILCPlayLayer, PlayLayer) {
         observation.orbIdentity = reinterpret_cast<std::uintptr_t>(touchingOrb);
 
         const auto action = g_brain.agent.decide(observation);
+        if (action.platformJump) {
+            g_brain.beginPlatformRoute(platform.worldX, platform.topY,
+                platform.width, platform.topY - playerBottomY);
+        }
         bool wantsJump = action.button == ailc::Button::Jump;
         bool orbTapActive = g_brain.orbTapPhase != 0 || action.tap;
         if (g_brain.orbTapPhase == 1) {
