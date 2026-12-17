@@ -6,6 +6,7 @@ on:
       - ai-level-completer-android
       - fix-platform-target-rearming
       - fix-platform-target-height-identity
+      - offline-route-learning
     paths:
       - "ai-level-completer/**"
       - ".github/workflows/android64.yml"
