@@ -59,6 +59,8 @@ struct Action {
     bool hold = false;
     // Request a fresh one-update press edge rather than a sustained input.
     bool tap = false;
+    // True only when this action initiates a jump toward a planned landing platform.
+    bool platformJump = false;
 };
 
 // Distance from the player's X coordinate to the near face of an obstacle.
@@ -489,7 +491,7 @@ private:
                 m_robotHoldFramesRemaining = std::max(0, holdFrames - 1);
                 return {Button::Jump, holdFrames > 0};
             }
-            return {Button::Jump, false};
+            return {Button::Jump, false, false, true};
         }
 
         if (isNewHazardTarget(m_jumpLatched, m_latchedHazardX,
